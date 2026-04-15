@@ -1,17 +1,23 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { useGameStore } from "../store/gameStore";
 import { LANE_COLORS, NOTE_FALL_TIME } from "../utils/chart";
 
 const LANE_COUNT = 7;
-const NOTE_HEIGHT = 18;
-const LANE_WIDTH = 60;
-const CANVAS_PADDING = 4;
+const NOTE_HEIGHT = 20;
+const KEY_ZONE_HEIGHT = 80;
 
-export default function NoteCanvas() {
+interface NoteCanvasProps {
+  onLaneTouchStart?: (laneIndex: number) => void;
+  onLaneTouchEnd?: (laneIndex: number) => void;
+}
+
+export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeNotes, currentTime, laneActive, mode } = useGameStore();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const activeTouches = useRef<Map<number, number>>(new Map());
+  const { activeNotes, currentTime, laneActive } = useGameStore();
 
-  useEffect(() => {
+  const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -19,17 +25,20 @@ export default function NoteCanvas() {
 
     const W = canvas.width;
     const H = canvas.height;
+    const laneW = W / LANE_COUNT;
 
     ctx.clearRect(0, 0, W, H);
 
     for (let i = 0; i < LANE_COUNT; i++) {
-      const x = CANVAS_PADDING + i * LANE_WIDTH;
+      const x = i * laneW;
+      const color = LANE_COLORS[i];
+      const isActive = laneActive[i];
 
-      ctx.fillStyle = "rgba(10, 10, 30, 0.3)";
-      ctx.fillRect(x, 0, LANE_WIDTH - 2, H - 80);
+      ctx.fillStyle = "rgba(8, 8, 24, 0.45)";
+      ctx.fillRect(x, 0, laneW - 1, H - KEY_ZONE_HEIGHT);
 
       if (i > 0) {
-        ctx.strokeStyle = "rgba(100, 100, 180, 0.2)";
+        ctx.strokeStyle = "rgba(80, 80, 160, 0.25)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -37,88 +46,154 @@ export default function NoteCanvas() {
         ctx.stroke();
       }
 
-      const color = LANE_COLORS[i];
-      const isActive = laneActive[i];
-      const keyY = H - 75;
-      const keyH = 60;
+      const keyY = H - KEY_ZONE_HEIGHT + 4;
+      const keyH = KEY_ZONE_HEIGHT - 8;
+      const keyX = x + 3;
+      const keyW = laneW - 6;
 
       if (isActive) {
-        const gradient = ctx.createLinearGradient(x, keyY, x, keyY + keyH);
-        gradient.addColorStop(0, color + "cc");
-        gradient.addColorStop(1, color + "44");
-        ctx.fillStyle = gradient;
         ctx.shadowColor = color;
-        ctx.shadowBlur = 20;
+        ctx.shadowBlur = 24;
+        const g = ctx.createLinearGradient(keyX, keyY, keyX, keyY + keyH);
+        g.addColorStop(0, color + "ee");
+        g.addColorStop(1, color + "55");
+        ctx.fillStyle = g;
       } else {
-        ctx.fillStyle = "rgba(30, 30, 60, 0.7)";
         ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(20, 20, 50, 0.75)";
       }
-
       ctx.beginPath();
-      ctx.roundRect(x + 2, keyY + 2, LANE_WIDTH - 6, keyH - 4, 4);
+      ctx.roundRect(keyX, keyY, keyW, keyH, 6);
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      ctx.strokeStyle = isActive ? color : "rgba(100,100,180,0.5)";
+      ctx.strokeStyle = isActive ? color : "rgba(80, 80, 180, 0.45)";
       ctx.lineWidth = isActive ? 2 : 1;
       ctx.beginPath();
-      ctx.roundRect(x + 2, keyY + 2, LANE_WIDTH - 6, keyH - 4, 4);
+      ctx.roundRect(keyX, keyY, keyW, keyH, 6);
       ctx.stroke();
     }
 
-    ctx.strokeStyle = "rgba(0, 245, 255, 0.3)";
+    ctx.strokeStyle = "rgba(0, 245, 255, 0.35)";
     ctx.lineWidth = 2;
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, H - 80);
-    ctx.lineTo(W, H - 80);
+    ctx.moveTo(0, H - KEY_ZONE_HEIGHT);
+    ctx.lineTo(W, H - KEY_ZONE_HEIGHT);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    activeNotes.forEach((note) => {
+    for (const note of activeNotes) {
       const laneIndex = note.key - 1;
-      const x = CANVAS_PADDING + laneIndex * LANE_WIDTH;
+      const x = laneIndex * laneW;
       const timeDiff = note.time - currentTime;
       const progress = 1 - timeDiff / NOTE_FALL_TIME;
-      const noteY = progress * (H - 80) - NOTE_HEIGHT / 2;
+      const noteY = progress * (H - KEY_ZONE_HEIGHT) - NOTE_HEIGHT / 2;
 
-      if (noteY < -NOTE_HEIGHT || noteY > H) return;
+      if (noteY < -NOTE_HEIGHT || noteY > H) continue;
 
       const color = LANE_COLORS[laneIndex];
-
       ctx.shadowColor = color;
-      ctx.shadowBlur = 15;
+      ctx.shadowBlur = 18;
 
-      const gradient = ctx.createLinearGradient(x + 2, noteY, x + 2, noteY + NOTE_HEIGHT);
-      gradient.addColorStop(0, color + "ff");
-      gradient.addColorStop(1, color + "99");
-      ctx.fillStyle = gradient;
-
+      const g = ctx.createLinearGradient(x + 4, noteY, x + 4, noteY + NOTE_HEIGHT);
+      g.addColorStop(0, color + "ff");
+      g.addColorStop(1, color + "88");
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.roundRect(x + 4, noteY, LANE_WIDTH - 8, NOTE_HEIGHT, 3);
+      ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
       ctx.fill();
 
-      ctx.strokeStyle = "#ffffff44";
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(x + 4, noteY, LANE_WIDTH - 8, NOTE_HEIGHT, 3);
+      ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
       ctx.stroke();
+    }
+  }, [activeNotes, currentTime, laneActive]);
 
-      ctx.shadowBlur = 0;
+  useEffect(() => {
+    draw();
+  }, [draw]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        canvas.width = Math.floor(width);
+        canvas.height = Math.floor(height);
+        draw();
+      }
     });
-  }, [activeNotes, currentTime, laneActive, mode]);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [draw]);
 
-  const totalWidth = LANE_COUNT * LANE_WIDTH + CANVAS_PADDING * 2;
+  const getLaneFromX = useCallback(
+    (clientX: number): number => {
+      const canvas = canvasRef.current;
+      if (!canvas) return -1;
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const laneW = rect.width / LANE_COUNT;
+      const lane = Math.floor(relX / laneW);
+      return Math.max(0, Math.min(LANE_COUNT - 1, lane));
+    },
+    []
+  );
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const lane = getLaneFromX(e.clientX);
+      if (lane < 0) return;
+      activeTouches.current.set(e.pointerId, lane);
+      onLaneTouchStart?.(lane);
+    },
+    [getLaneFromX, onLaneTouchStart]
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const lane = activeTouches.current.get(e.pointerId);
+      activeTouches.current.delete(e.pointerId);
+      if (lane !== undefined) onLaneTouchEnd?.(lane);
+    },
+    [onLaneTouchEnd]
+  );
+
+  const handlePointerCancel = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const lane = activeTouches.current.get(e.pointerId);
+      activeTouches.current.delete(e.pointerId);
+      if (lane !== undefined) onLaneTouchEnd?.(lane);
+    },
+    [onLaneTouchEnd]
+  );
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={totalWidth}
-      height={600}
-      style={{
-        display: "block",
-        background: "transparent",
-      }}
-    />
+    <div
+      ref={containerRef}
+      className="absolute inset-0"
+      style={{ touchAction: "none", userSelect: "none" }}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+    >
+      <canvas
+        ref={canvasRef}
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%",
+          background: "transparent",
+        }}
+      />
+    </div>
   );
 }

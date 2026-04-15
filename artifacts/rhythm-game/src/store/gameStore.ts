@@ -1,14 +1,18 @@
 import { create } from "zustand";
+import {
+  generateDummyChart,
+  PERFECT_WINDOW,
+  GREAT_WINDOW,
+  MISS_WINDOW,
+} from "../utils/chart";
 
 export type GameMode = "menu" | "playing" | "editor" | "result";
-
 export type JudgmentType = "perfect" | "great" | "miss";
 
 export interface Note {
   id: string;
   time: number;
   key: number;
-  hit?: JudgmentType;
 }
 
 export interface ChartNote {
@@ -49,6 +53,7 @@ export interface GameState {
   setCurrentTime: (time: number) => void;
   addActiveNote: (note: Note) => void;
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
+  processPlayHit: (laneIndex: number, currentTime: number) => void;
   addRecordedNote: (note: ChartNote) => void;
   clearRecordedNotes: () => void;
   setLaneActive: (lane: number, active: boolean) => void;
@@ -56,32 +61,13 @@ export interface GameState {
   resetGame: () => void;
 }
 
-const SAMPLE_CHART: ChartNote[] = [
-  { time: 2.0, key: 1 },
-  { time: 2.5, key: 3 },
-  { time: 3.0, key: 5 },
-  { time: 3.5, key: 7 },
-  { time: 4.0, key: 2 },
-  { time: 4.5, key: 4 },
-  { time: 5.0, key: 6 },
-  { time: 5.5, key: 1 },
-  { time: 6.0, key: 4 },
-  { time: 6.5, key: 7 },
-  { time: 7.0, key: 2 },
-  { time: 7.5, key: 5 },
-  { time: 8.0, key: 3 },
-  { time: 8.3, key: 6 },
-  { time: 8.6, key: 1 },
-  { time: 9.0, key: 4 },
-  { time: 9.5, key: 2 },
-  { time: 10.0, key: 7 },
-];
+let noteIdCounter = 0;
 
-export const useGameStore = create<GameState>((set) => ({
+export const useGameStore = create<GameState>((set, get) => ({
   mode: "menu",
   youtubeUrl: "",
   videoId: null,
-  chart: SAMPLE_CHART,
+  chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],
   score: 0,
@@ -122,9 +108,7 @@ export const useGameStore = create<GameState>((set) => ({
         combo: newCombo,
         maxCombo: newMaxCombo,
         perfectCount:
-          judgment === "perfect"
-            ? state.perfectCount + 1
-            : state.perfectCount,
+          judgment === "perfect" ? state.perfectCount + 1 : state.perfectCount,
         greatCount:
           judgment === "great" ? state.greatCount + 1 : state.greatCount,
         missCount:
@@ -136,6 +120,36 @@ export const useGameStore = create<GameState>((set) => ({
         ],
       };
     }),
+
+  processPlayHit: (laneIndex, currentTime) => {
+    const state = get();
+    if (state.mode !== "playing") return;
+
+    const candidates = state.activeNotes
+      .filter((n) => n.key - 1 === laneIndex)
+      .sort(
+        (a, b) =>
+          Math.abs(a.time - currentTime) - Math.abs(b.time - currentTime)
+      );
+
+    if (candidates.length === 0) return;
+
+    const note = candidates[0];
+    const diff = Math.abs(note.time - currentTime);
+
+    let judgment: JudgmentType;
+    if (diff <= PERFECT_WINDOW) {
+      judgment = "perfect";
+    } else if (diff <= GREAT_WINDOW) {
+      judgment = "great";
+    } else if (diff <= MISS_WINDOW) {
+      judgment = "great";
+    } else {
+      return;
+    }
+
+    get().hitNote(note.id, judgment, laneIndex);
+  },
 
   addRecordedNote: (note) =>
     set((state) => ({
@@ -172,5 +186,14 @@ export const useGameStore = create<GameState>((set) => ({
       laneActive: Array(7).fill(false),
       isVideoReady: false,
       currentTime: 0,
+      chart: generateDummyChart(120),
     }),
 }));
+
+export function spawnNote(chartNote: ChartNote): Note {
+  return {
+    id: `note-${noteIdCounter++}-${chartNote.time}-${chartNote.key}`,
+    time: chartNote.time,
+    key: chartNote.key,
+  };
+}

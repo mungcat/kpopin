@@ -36,42 +36,96 @@
   * {
     @apply border-border;
     box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    height: 100%;
+    height: -webkit-fill-available;
+    overscroll-behavior: none;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
     overflow: hidden;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior: none;
   }
 
-  html, body, #root {
-    height: 100%;
-    margin: 0;
-    padding: 0;
+  #root {
+    height: 100dvh;
+    overflow: hidden;
   }
 }
 
-@keyframes fadeUp {
+/* ─── Judgment Text ─────────────────────────────── */
+.judgment-text {
+  font-size: clamp(1.1rem, 4vw, 1.5rem);
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  animation: judgment-pop 0.65s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes judgment-pop {
   0% {
+    opacity: 0;
+    transform: scale(1.4) translateY(4px);
+  }
+  20% {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: scale(1.0) translateY(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.0) translateY(-4px);
   }
   100% {
     opacity: 0;
-    transform: translateX(-50%) translateY(-30px);
+    transform: scale(0.85) translateY(-16px);
   }
 }
 
-@keyframes pulse-glow {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
+/* ─── Combo Display ─────────────────────────────── */
+.combo-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  will-change: transform;
 }
 
-.scanline {
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0, 0, 0, 0.05) 2px,
-    rgba(0, 0, 0, 0.05) 4px
-  );
+.combo-number {
+  font-size: clamp(3rem, 12vw, 5.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transition: color 0.2s;
+}
+
+.combo-label {
+  font-size: clamp(0.55rem, 2vw, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  opacity: 0.65;
+  margin-top: 0.1em;
+}
+
+.combo-pulse {
+  animation: combo-pulse 0.25s ease-out;
+}
+
+@keyframes combo-pulse {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.18); }
+  70%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+/* ─── Lane flash on hit ─────────────────────────── */
+@keyframes lane-flash {
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
 }

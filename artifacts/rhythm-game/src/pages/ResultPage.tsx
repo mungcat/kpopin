@@ -1,5 +1,6 @@
 import { useGameStore } from "../store/gameStore";
 import { Trophy, RotateCcw, Home } from "lucide-react";
+import { generateDummyChart } from "../utils/chart";
 
 export default function ResultPage() {
   const {
@@ -14,6 +15,7 @@ export default function ResultPage() {
     setMode,
     setVideoId,
     setIsVideoReady,
+    setChart,
   } = useGameStore();
 
   const totalNotes = chart.length;
@@ -45,19 +47,20 @@ export default function ResultPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050510] flex items-center justify-center relative overflow-hidden">
+    <div
+      className="bg-[#050510] flex items-center justify-center relative overflow-hidden px-4"
+      style={{ height: "100dvh" }}
+    >
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,245,255,0.08)_0%,transparent_60%)]" />
 
-      <div className="relative z-10 w-full max-w-md px-6 flex flex-col items-center gap-6">
-        <div className="flex items-center gap-3">
-          <Trophy className="w-8 h-8 text-yellow-400" />
-          <h1 className="text-3xl font-black tracking-widest text-white">
-            RESULT
-          </h1>
+      <div className="relative z-10 w-full max-w-xs flex flex-col items-center gap-5">
+        <div className="flex items-center gap-2">
+          <Trophy className="w-7 h-7 text-yellow-400" />
+          <h1 className="text-2xl sm:text-3xl font-black tracking-widest text-white">RESULT</h1>
         </div>
 
         <div
-          className="text-8xl font-black"
+          className="text-7xl sm:text-8xl font-black"
           style={{
             color: rank.color,
             textShadow: `0 0 30px ${rank.color}, 0 0 60px ${rank.color}44`,
@@ -66,43 +69,41 @@ export default function ResultPage() {
           {rank.label}
         </div>
 
-        <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
+        <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
           <div className="text-center">
             <div className="text-white/40 text-xs tracking-widest mb-1">SCORE</div>
-            <div className="text-4xl font-black text-cyan-300 tabular-nums">
+            <div className="text-3xl sm:text-4xl font-black text-cyan-300 tabular-nums">
               {score.toLocaleString()}
             </div>
           </div>
 
           <div className="h-px bg-white/10" />
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div className="text-center">
               <div className="text-white/40 text-xs">ACCURACY</div>
-              <div className="text-xl font-bold text-white">
+              <div className="text-lg sm:text-xl font-bold text-white">
                 {accuracy.toFixed(1)}%
               </div>
             </div>
             <div className="text-center">
               <div className="text-white/40 text-xs">MAX COMBO</div>
-              <div className="text-xl font-bold text-violet-300">
-                {maxCombo}x
-              </div>
+              <div className="text-lg sm:text-xl font-bold text-violet-300">{maxCombo}x</div>
             </div>
           </div>
 
           <div className="h-px bg-white/10" />
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="text-center bg-cyan-500/10 rounded-lg p-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="text-center bg-cyan-500/10 rounded-xl p-3">
               <div className="text-cyan-400 text-xs font-semibold">PERFECT</div>
               <div className="text-xl font-black text-cyan-300">{perfectCount}</div>
             </div>
-            <div className="text-center bg-violet-500/10 rounded-lg p-3">
+            <div className="text-center bg-violet-500/10 rounded-xl p-3">
               <div className="text-violet-400 text-xs font-semibold">GREAT</div>
               <div className="text-xl font-black text-violet-300">{greatCount}</div>
             </div>
-            <div className="text-center bg-red-500/10 rounded-lg p-3">
+            <div className="text-center bg-red-500/10 rounded-xl p-3">
               <div className="text-red-400 text-xs font-semibold">MISS</div>
               <div className="text-xl font-black text-red-300">{missCount}</div>
             </div>
@@ -112,14 +113,16 @@ export default function ResultPage() {
         <div className="flex gap-3 w-full">
           <button
             onClick={handleRetry}
-            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-bold py-3 rounded-xl transition-all duration-200"
+            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-bold py-3 rounded-2xl"
+            style={{ touchAction: "manipulation" }}
           >
             <RotateCcw className="w-4 h-4" />
             다시 하기
           </button>
           <button
             onClick={handleMenu}
-            className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white/60 font-bold py-3 rounded-xl transition-all"
+            className="flex-1 flex items-center justify-center gap-2 bg-white/5 border border-white/10 text-white/60 font-bold py-3 rounded-2xl"
+            style={{ touchAction: "manipulation" }}
           >
             <Home className="w-4 h-4" />
             메뉴

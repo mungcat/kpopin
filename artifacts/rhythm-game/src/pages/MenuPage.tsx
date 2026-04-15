@@ -1,122 +1,128 @@
 import { useState } from "react";
-import { Play, Music, Github } from "lucide-react";
+import { Play, Music, Pencil } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { extractVideoId } from "../utils/youtube";
-import { LANE_KEYS } from "../utils/chart";
+import { LANE_KEYS, generateDummyChart } from "../utils/chart";
 
 export default function MenuPage() {
-  const { youtubeUrl, setYoutubeUrl, setVideoId, setMode, resetGame } = useGameStore();
+  const { youtubeUrl, setYoutubeUrl, setVideoId, setMode, resetGame, setChart } = useGameStore();
   const [error, setError] = useState("");
   const [urlInput, setUrlInput] = useState(youtubeUrl);
 
   const handleStart = (mode: "playing" | "editor") => {
     setError("");
-    const videoId = extractVideoId(urlInput.trim());
-    if (!urlInput.trim() || !videoId) {
-      setError("유효한 유튜브 URL 또는 영상 ID를 입력해주세요.");
-      return;
-    }
     resetGame();
-    setYoutubeUrl(urlInput.trim());
-    setVideoId(videoId);
+
+    if (urlInput.trim()) {
+      const videoId = extractVideoId(urlInput.trim());
+      if (!videoId) {
+        setError("유효한 유튜브 URL 또는 영상 ID를 입력해주세요.");
+        return;
+      }
+      setYoutubeUrl(urlInput.trim());
+      setVideoId(videoId);
+    } else {
+      setVideoId(null);
+      setChart(generateDummyChart(120));
+    }
+
     setMode(mode);
   };
 
+  const laneColors = ["#00f5ff", "#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7", "#00f5ff"];
+
   return (
-    <div className="min-h-screen bg-[#050510] flex flex-col items-center justify-center relative overflow-hidden">
+    <div
+      className="bg-[#050510] flex flex-col items-center justify-center relative overflow-hidden px-4"
+      style={{ minHeight: "100dvh" }}
+    >
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {[...Array(20)].map((_, i) => (
+        {[...Array(14)].map((_, i) => (
           <div
             key={i}
-            className="absolute w-px bg-gradient-to-b from-transparent via-cyan-500/20 to-transparent"
-            style={{
-              left: `${(i + 1) * 5}%`,
-              top: 0,
-              bottom: 0,
-              animationDelay: `${i * 0.3}s`,
-            }}
+            className="absolute w-px bg-gradient-to-b from-transparent via-cyan-500/15 to-transparent"
+            style={{ left: `${(i + 1) * 7}%`, top: 0, bottom: 0 }}
           />
         ))}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,245,255,0.05)_0%,transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,245,255,0.06)_0%,transparent_70%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-lg px-6 flex flex-col items-center gap-8">
+      <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-5 py-8">
         <div className="text-center">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <Music className="w-8 h-8 text-cyan-400" />
-            <h1 className="text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <Music className="w-6 h-6 text-cyan-400" />
+            <h1 className="text-3xl sm:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">
               KEYBEAT
             </h1>
           </div>
-          <p className="text-cyan-300/60 text-sm tracking-widest uppercase">
+          <p className="text-cyan-300/50 text-xs tracking-widest uppercase">
             YouTube 7Key Rhythm Game
           </p>
         </div>
 
-        <div className="w-full bg-white/5 border border-cyan-500/20 rounded-xl p-6 backdrop-blur-sm space-y-4">
+        <div className="w-full bg-white/5 border border-cyan-500/20 rounded-2xl p-4 backdrop-blur-sm space-y-3">
           <div>
-            <label className="block text-cyan-300 text-xs font-semibold tracking-widest uppercase mb-2">
-              YouTube URL
+            <label className="block text-cyan-300 text-xs font-semibold tracking-widest uppercase mb-1.5">
+              YouTube URL <span className="text-white/30 font-normal normal-case">(선택)</span>
             </label>
             <input
               type="text"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleStart("playing")}
-              placeholder="https://youtube.com/watch?v=..."
-              className="w-full bg-black/40 border border-cyan-500/30 rounded-lg px-4 py-3 text-white text-sm placeholder-white/20 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/30 transition-all"
+              placeholder="https://youtube.com/watch?v=... (비워두면 더미 채보)"
+              className="w-full bg-black/40 border border-cyan-500/30 rounded-xl px-3 py-2.5 text-white text-sm placeholder-white/15 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/30 transition-all"
             />
-            {error && (
-              <p className="mt-2 text-red-400 text-xs">{error}</p>
-            )}
+            {error && <p className="mt-1.5 text-red-400 text-xs">{error}</p>}
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <button
               onClick={() => handleStart("playing")}
-              className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-white font-bold py-3 rounded-lg transition-all duration-200 shadow-lg shadow-cyan-500/20"
+              className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 active:from-cyan-400 active:to-violet-500 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-cyan-500/20"
+              style={{ touchAction: "manipulation" }}
             >
               <Play className="w-4 h-4" />
               게임 시작
             </button>
             <button
               onClick={() => handleStart("editor")}
-              className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 border border-violet-500/30 hover:border-violet-400 text-violet-300 font-bold py-3 rounded-lg transition-all duration-200"
+              className="flex-1 flex items-center justify-center gap-2 bg-white/5 active:bg-white/10 border border-violet-500/30 active:border-violet-400 text-violet-300 font-bold py-3 rounded-xl transition-all"
+              style={{ touchAction: "manipulation" }}
             >
-              채보 에디터
+              <Pencil className="w-4 h-4" />
+              에디터
             </button>
           </div>
         </div>
 
-        <div className="w-full bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-          <p className="text-white/40 text-xs font-semibold tracking-widest uppercase mb-3">
-            키 배치
+        <div className="w-full bg-white/4 border border-white/8 rounded-2xl p-4 backdrop-blur-sm">
+          <p className="text-white/35 text-[10px] font-semibold tracking-widest uppercase mb-3">
+            키 배치 / 레인
           </p>
-          <div className="flex justify-center gap-2">
+          <div className="flex justify-center gap-1.5">
             {LANE_KEYS.map((key, i) => (
-              <div
-                key={i}
-                className="flex flex-col items-center gap-1"
-              >
+              <div key={i} className="flex flex-col items-center gap-1">
                 <div
-                  className="w-10 h-10 rounded-md border flex items-center justify-center text-xs font-bold"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border flex items-center justify-center text-xs font-bold"
                   style={{
-                    borderColor: i === 3 ? "rgba(255,255,255,0.3)" : i % 2 === 0 ? "rgba(0,245,255,0.3)" : "rgba(123,47,255,0.3)",
-                    color: i === 3 ? "white" : i % 2 === 0 ? "#00f5ff" : "#a855f7",
-                    background: "rgba(0,0,0,0.3)",
+                    borderColor: laneColors[i] + "55",
+                    color: laneColors[i],
+                    background: laneColors[i] + "11",
                   }}
                 >
-                  {key === "Space" ? "SP" : key}
+                  {key}
                 </div>
-                <span className="text-white/30 text-xs">{i + 1}</span>
+                <span className="text-white/25 text-[10px]">{i + 1}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="text-white/20 text-xs text-center">
-          Perfect: ±80ms / Great: ±150ms
-        </p>
+        <div className="text-white/20 text-xs text-center space-y-1">
+          <p>Perfect ±80ms / Great ±150ms</p>
+          <p className="text-white/15">URL 없이 시작하면 자동 생성 채보(2분)로 플레이</p>
+        </div>
       </div>
     </div>
   );
