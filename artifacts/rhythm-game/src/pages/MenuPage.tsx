@@ -1,16 +1,17 @@
 import { useState, useEffect } from "react";
-import { Play, Music, Pencil, BookOpen, Star } from "lucide-react";
+import { Play, Music, Pencil, BookOpen, Star, Settings } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
+import { useConfigStore } from "../store/configStore";
 import { extractVideoId } from "../utils/youtube";
 import { LANE_KEYS, generateDummyChart } from "../utils/chart";
 import { PRESET_SONGS } from "../data/presetSongs";
 import {
   loadEditorDraft,
   loadChart,
-  saveHighScore,
   loadHighScore,
   getSongId,
 } from "../utils/storage";
+import SettingsModal from "../components/SettingsModal";
 
 export default function MenuPage() {
   const {
@@ -26,12 +27,15 @@ export default function MenuPage() {
     bpm,
   } = useGameStore();
 
+  const { favorites } = useConfigStore();
+
   const [error, setError] = useState("");
   const [urlInput, setUrlInput] = useState(youtubeUrl);
   const [bpmInput, setBpmInput] = useState(String(bpm));
   const [draftCount, setDraftCount] = useState(0);
   const [fetchingTitle, setFetchingTitle] = useState(false);
   const [highScores, setHighScores] = useState<Record<string, number>>({});
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     const draft = loadEditorDraft();
@@ -125,6 +129,13 @@ export default function MenuPage() {
     setMode(mode);
   };
 
+  const handleFavoritePlay = async (url: string) => {
+    const vidId = extractVideoId(url);
+    if (!vidId) return;
+    const title = await fetchVideoTitle(vidId);
+    await handleStart("playing", { videoId: vidId, title: title ?? undefined });
+  };
+
   const laneColors = ["#00f5ff", "#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7", "#00f5ff"];
 
   return (
@@ -144,17 +155,61 @@ export default function MenuPage() {
       </div>
 
       <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-4 px-4 py-6">
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-1">
-            <Music className="w-6 h-6 text-cyan-400" />
-            <h1 className="text-3xl sm:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">
-              KEYBEAT
-            </h1>
+        <div className="w-full flex items-start justify-between">
+          <div className="text-center flex-1">
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <Music className="w-6 h-6 text-cyan-400" />
+              <h1 className="text-3xl sm:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">
+                KEYBEAT
+              </h1>
+            </div>
+            <p className="text-cyan-300/50 text-xs tracking-widest uppercase">
+              YouTube 7Key Rhythm Game
+            </p>
           </div>
-          <p className="text-cyan-300/50 text-xs tracking-widest uppercase">
-            YouTube 7Key Rhythm Game
-          </p>
+          <button
+            onClick={() => setShowSettings(true)}
+            className="text-white/25 hover:text-white/70 transition-colors mt-1"
+            style={{ touchAction: "manipulation" }}
+          >
+            <Settings className="w-5 h-5" />
+          </button>
         </div>
+
+        {favorites.length > 0 && (
+          <div className="w-full bg-yellow-400/5 border border-yellow-400/15 rounded-2xl overflow-hidden">
+            <div className="px-4 pt-3 pb-1 flex items-center gap-2">
+              <Star className="w-3.5 h-3.5 text-yellow-400" />
+              <span className="text-yellow-300/60 text-[10px] font-bold tracking-widest uppercase">즐겨찾기</span>
+            </div>
+            <div className="flex flex-col divide-y divide-white/5">
+              {favorites.slice(0, 5).map((url) => {
+                const vidId = extractVideoId(url);
+                const hs = vidId ? (highScores[vidId] ?? 0) : 0;
+                return (
+                  <button
+                    key={url}
+                    className="flex items-center gap-3 px-4 py-2.5 text-left active:bg-white/5 transition-colors"
+                    style={{ touchAction: "manipulation" }}
+                    onClick={() => handleFavoritePlay(url)}
+                    disabled={fetchingTitle}
+                  >
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 font-black text-xs bg-yellow-400/10 text-yellow-300 border border-yellow-400/20">
+                      ★
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-white/80 text-xs font-mono truncate">{vidId}</div>
+                      <div className="text-white/30 text-[10px] truncate">{url}</div>
+                    </div>
+                    {hs > 0 && (
+                      <span className="text-yellow-400 text-[10px] font-mono shrink-0">{hs.toLocaleString()}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="w-full bg-white/4 border border-cyan-500/15 rounded-2xl overflow-hidden">
           <div className="px-4 pt-3 pb-1">
@@ -292,6 +347,13 @@ export default function MenuPage() {
           Perfect ±80ms · Great ±150ms · 콤보 보너스 최대 3×
         </p>
       </div>
+
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          currentUrl={urlInput || undefined}
+        />
+      )}
     </div>
   );
 }

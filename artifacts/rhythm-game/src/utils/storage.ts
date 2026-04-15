@@ -38,6 +38,20 @@ export function loadChart(songId: string): ChartNote[] | null {
   return data;
 }
 
+export function saveChartJson(songId: string, json: string): void {
+  try {
+    localStorage.setItem(PREFIX + `chartraw_${songId}`, json);
+  } catch {}
+}
+
+export function loadChartJson(songId: string): string | null {
+  try {
+    return localStorage.getItem(PREFIX + `chartraw_${songId}`);
+  } catch {
+    return null;
+  }
+}
+
 export function deleteChart(songId: string): void {
   remove(`chart_${songId}`);
 }

@@ -33,6 +33,7 @@ export interface GameState {
   videoId: string | null;
   videoTitle: string | null;
   bpm: number;
+  startOffset: number;
   chart: ChartNote[];
   activeNotes: Note[];
   recordedNotes: ChartNote[];
@@ -53,6 +54,7 @@ export interface GameState {
   setVideoId: (id: string | null) => void;
   setVideoTitle: (title: string | null) => void;
   setBpm: (bpm: number) => void;
+  setStartOffset: (offset: number) => void;
   setMode: (mode: GameMode) => void;
   setChart: (chart: ChartNote[]) => void;
   setIsVideoReady: (ready: boolean) => void;
@@ -85,6 +87,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   videoId: null,
   videoTitle: null,
   bpm: 120,
+  startOffset: 0,
   chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],
@@ -105,6 +108,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setVideoId: (id) => set({ videoId: id }),
   setVideoTitle: (title) => set({ videoTitle: title }),
   setBpm: (bpm) => set({ bpm }),
+  setStartOffset: (offset) => set({ startOffset: offset }),
   setMode: (mode) => set({ mode }),
   setChart: (chart) => set({ chart }),
   setIsVideoReady: (ready) => set({ isVideoReady: ready }),
@@ -214,6 +218,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       videoId: null,
       videoTitle: null,
       selectedSongId: null,
+      startOffset: 0,
+      bpm: 120,
     }),
 
   retryFromResult: () =>

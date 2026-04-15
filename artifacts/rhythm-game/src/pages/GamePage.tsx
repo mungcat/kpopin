@@ -2,17 +2,20 @@ import { useRef, useState, useCallback, useEffect } from "react";
 import YouTube, { type YouTubeEvent } from "react-youtube";
 import type { YouTubePlayer } from "youtube-player/dist/types";
 import { useGameStore } from "../store/gameStore";
+import { useConfigStore } from "../store/configStore";
 import NoteCanvas from "../components/NoteCanvas";
 import JudgmentDisplay from "../components/JudgmentDisplay";
 import GameEngine from "../components/GameEngine";
 import HitVfxCanvas from "../components/HitVfxCanvas";
-import { ArrowLeft } from "lucide-react";
+import SettingsModal from "../components/SettingsModal";
+import { ArrowLeft, Settings } from "lucide-react";
 import { LANE_KEYS, LANE_COLORS } from "../utils/chart";
 
 export default function GamePage() {
   const {
     videoId,
     videoTitle,
+    youtubeUrl,
     score,
     combo,
     perfectCount,
@@ -29,8 +32,11 @@ export default function GamePage() {
     bpm,
   } = useGameStore();
 
+  const { dimmer, globalOffset } = useConfigStore();
+
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [videoError, setVideoError] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const lastTimeRef = useRef(0);
 
   useEffect(() => {
@@ -48,14 +54,14 @@ export default function GamePage() {
   }, [gameStarted, isVideoReady, setGameStarted]);
 
   useEffect(() => {
-    if (gameStarted || !isVideoReady) return;
+    if (gameStarted || !isVideoReady || showSettings) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       handleGameStart();
     };
     window.addEventListener("keydown", onKey, { once: true });
     return () => window.removeEventListener("keydown", onKey);
-  }, [gameStarted, isVideoReady, handleGameStart]);
+  }, [gameStarted, isVideoReady, showSettings, handleGameStart]);
 
   const getCurrentTimeSync = useCallback(async () => {
     if (!playerRef.current) return lastTimeRef.current;
@@ -89,21 +95,26 @@ export default function GamePage() {
       return;
     }
     setLaneActive(laneIndex, true);
-    const t = await getCurrentTimeSync();
-    processPlayHit(laneIndex, t);
-  }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, getCurrentTimeSync]);
+    const rawTime = await getCurrentTimeSync();
+    const adjustedTime = rawTime + globalOffset / 1000;
+    processPlayHit(laneIndex, adjustedTime);
+  }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, getCurrentTimeSync, globalOffset]);
 
   const handleLaneTouchEnd = useCallback((laneIndex: number) => {
     setLaneActive(laneIndex, false);
   }, [setLaneActive]);
 
-  const comboColor = combo >= 50
+  const comboColor = combo >= 100
     ? "#ff00ff"
-    : combo >= 20
+    : combo >= 50
+    ? "#ff69b4"
+    : combo >= 25
     ? "#a855f7"
     : combo >= 10
     ? "#00f5ff"
     : "white";
+
+  const videoOpacity = dimmer / 100 * 0.4;
 
   return (
     <div
@@ -114,7 +125,7 @@ export default function GamePage() {
 
       {videoId && (
         <div className="absolute inset-0 pointer-events-none z-0">
-          <div className="w-full h-full opacity-25">
+          <div className="w-full h-full" style={{ opacity: videoOpacity }}>
             <YouTube
               videoId={videoId}
               opts={{
@@ -135,7 +146,7 @@ export default function GamePage() {
               style={{ width: "100%", height: "100%" }}
             />
           </div>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050510]/70 via-transparent to-[#050510]/80" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#050510]/60 via-transparent to-[#050510]/75" />
         </div>
       )}
 
@@ -146,7 +157,6 @@ export default function GamePage() {
             className="flex items-center gap-1 text-white/40 active:text-white/80 text-sm transition-colors min-w-[44px]"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline text-xs">메뉴</span>
           </button>
 
           <div className="flex items-center gap-3 sm:gap-5">
@@ -158,27 +168,31 @@ export default function GamePage() {
             </div>
             <div className="text-center">
               <div className="text-[9px] text-white/35 tracking-widest">COMBO</div>
-              <div
-                className="text-sm sm:text-lg font-black tabular-nums leading-tight transition-colors"
-                style={{ color: comboColor }}
-              >
+              <div className="text-sm sm:text-lg font-black tabular-nums leading-tight" style={{ color: comboColor }}>
                 {combo}x
               </div>
             </div>
             {bpm > 0 && (
               <div className="text-center hidden sm:block">
                 <div className="text-[9px] text-white/25 tracking-widest">BPM</div>
-                <div className="text-sm font-bold text-white/40 tabular-nums leading-tight">
-                  {bpm}
-                </div>
+                <div className="text-sm font-bold text-white/40 tabular-nums leading-tight">{bpm}</div>
               </div>
             )}
           </div>
 
-          <div className="flex gap-2 text-xs font-semibold">
-            <span className="text-cyan-400">{perfectCount}P</span>
-            <span className="text-violet-400">{greatCount}G</span>
-            <span className="text-red-400">{missCount}M</span>
+          <div className="flex items-center gap-2">
+            <div className="flex gap-1.5 text-[11px] font-semibold">
+              <span className="text-cyan-400">{perfectCount}P</span>
+              <span className="text-violet-400">{greatCount}G</span>
+              <span className="text-red-400">{missCount}M</span>
+            </div>
+            <button
+              onClick={() => setShowSettings(true)}
+              className="text-white/35 hover:text-white active:text-cyan-300 transition-colors ml-1"
+              style={{ touchAction: "manipulation" }}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -194,7 +208,7 @@ export default function GamePage() {
             <div
               className="absolute inset-0 z-20 flex flex-col items-center justify-center cursor-pointer select-none"
               style={{ background: "rgba(5,5,16,0.82)", backdropFilter: "blur(6px)" }}
-              onPointerDown={handleGameStart}
+              onPointerDown={(e) => { if (!showSettings) handleGameStart(); e.stopPropagation(); }}
             >
               {videoTitle && (
                 <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-5 px-6 text-center max-w-xs truncate">
@@ -202,9 +216,7 @@ export default function GamePage() {
                 </p>
               )}
               {!videoTitle && !videoId && (
-                <p className="text-white/30 text-xs tracking-widest mb-5">
-                  AUTO-GENERATED CHART
-                </p>
+                <p className="text-white/30 text-xs tracking-widest mb-5">AUTO-GENERATED CHART</p>
               )}
 
               <div className="mb-2">
@@ -218,9 +230,7 @@ export default function GamePage() {
                   TOUCH TO START
                 </div>
               </div>
-              <p className="text-white/25 text-xs tracking-widest mb-8">
-                or press any key
-              </p>
+              <p className="text-white/25 text-xs tracking-widest mb-8">or press any key</p>
 
               <div className="flex gap-1.5 items-center">
                 {LANE_KEYS.map((k, i) => (
@@ -237,9 +247,7 @@ export default function GamePage() {
                   </div>
                 ))}
               </div>
-              <p className="text-white/15 text-[10px] mt-2 tracking-widest">
-                S · D · F · SP · J · K · L
-              </p>
+              <p className="text-white/15 text-[10px] mt-2 tracking-widest">S · D · F · SP · J · K · L</p>
             </div>
           )}
         </div>
@@ -250,6 +258,13 @@ export default function GamePage() {
           </div>
         )}
       </div>
+
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          currentUrl={youtubeUrl || (videoId ? `https://youtu.be/${videoId}` : undefined)}
+        />
+      )}
     </div>
   );
 }

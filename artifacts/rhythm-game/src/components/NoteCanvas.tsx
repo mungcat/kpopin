@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useGameStore } from "../store/gameStore";
-import { LANE_COLORS, NOTE_FALL_TIME } from "../utils/chart";
+import { useConfigStore } from "../store/configStore";
+import { LANE_COLORS, BASE_NOTE_FALL_TIME } from "../utils/chart";
 
 const LANE_COUNT = 7;
 const NOTE_HEIGHT = 20;
@@ -15,7 +16,10 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const activeTouches = useRef<Map<number, number>>(new Map());
-  const { activeNotes, currentTime, laneActive, bpm, gameStarted } = useGameStore();
+  const { activeNotes, currentTime, laneActive, bpm, gameStarted, startOffset } = useGameStore();
+  const { scrollSpeed } = useConfigStore();
+
+  const effectiveNoteFallTime = BASE_NOTE_FALL_TIME / scrollSpeed;
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -87,37 +91,38 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     if (gameStarted && bpm > 0) {
       const beatInterval = 60 / bpm;
       const measureInterval = beatInterval * 4;
-      const firstBeat = Math.max(0, Math.floor(currentTime / beatInterval) * beatInterval);
+      const origin = startOffset;
+      const beatsBeforeOrigin = Math.floor((currentTime - origin) / beatInterval);
+      const firstBeat = origin + beatsBeforeOrigin * beatInterval;
 
       for (
         let beatTime = firstBeat;
-        beatTime <= currentTime + NOTE_FALL_TIME + beatInterval;
+        beatTime <= currentTime + effectiveNoteFallTime + beatInterval;
         beatTime += beatInterval
       ) {
         const timeDiff = beatTime - currentTime;
-        if (timeDiff < 0 || timeDiff > NOTE_FALL_TIME) continue;
-        const lineY = (1 - timeDiff / NOTE_FALL_TIME) * playH;
+        if (timeDiff < 0 || timeDiff > effectiveNoteFallTime) continue;
+        const lineY = (1 - timeDiff / effectiveNoteFallTime) * playH;
 
-        const beatIndex = Math.round(beatTime / beatInterval);
+        const beatIndex = Math.round((beatTime - origin) / beatInterval);
         const isMeasure = beatIndex % 4 === 0;
         const isHalf = beatIndex % 2 === 0;
 
         if (isMeasure) {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.30)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
           ctx.lineWidth = 1.5;
           ctx.setLineDash([]);
-
-          ctx.fillStyle = "rgba(255, 255, 255, 0.20)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
           ctx.font = "bold 9px monospace";
           ctx.textAlign = "right";
-          const measureNum = Math.round(beatTime / measureInterval) + 1;
+          const measureNum = Math.floor(beatIndex / 4) + 1;
           ctx.fillText(`M${measureNum}`, W - 4, lineY - 3);
         } else if (isHalf) {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
           ctx.lineWidth = 1;
           ctx.setLineDash([4, 6]);
         } else {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
           ctx.lineWidth = 1;
           ctx.setLineDash([2, 8]);
         }
@@ -134,7 +139,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       const laneIndex = note.key - 1;
       const x = laneIndex * laneW;
       const timeDiff = note.time - currentTime;
-      const progress = 1 - timeDiff / NOTE_FALL_TIME;
+      const progress = 1 - timeDiff / effectiveNoteFallTime;
       const noteY = progress * playH - NOTE_HEIGHT / 2;
 
       if (noteY < -NOTE_HEIGHT || noteY > H) continue;
@@ -158,7 +163,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
       ctx.stroke();
     }
-  }, [activeNotes, currentTime, laneActive, bpm, gameStarted]);
+  }, [activeNotes, currentTime, laneActive, bpm, gameStarted, startOffset, effectiveNoteFallTime]);
 
   useEffect(() => {
     draw();

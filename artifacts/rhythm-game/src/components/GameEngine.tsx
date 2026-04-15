@@ -1,8 +1,9 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useGameStore, spawnNote } from "../store/gameStore";
+import { useConfigStore } from "../store/configStore";
 import {
   LANE_KEY_CODES,
-  NOTE_FALL_TIME,
+  BASE_NOTE_FALL_TIME,
   MISS_WINDOW,
 } from "../utils/chart";
 import type { YouTubePlayer } from "youtube-player/dist/types";
@@ -26,6 +27,10 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     setMode,
     videoId,
   } = useGameStore();
+
+  const { scrollSpeed, globalOffset } = useConfigStore();
+
+  const effectiveNoteFallTime = BASE_NOTE_FALL_TIME / scrollSpeed;
 
   const spawnedNoteIds = useRef<Set<string>>(new Set());
   const animFrameRef = useRef<number>(0);
@@ -52,14 +57,14 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       for (const chartNote of chart) {
         const noteKey = `${chartNote.time}-${chartNote.key}`;
         if (spawnedNoteIds.current.has(noteKey)) continue;
-        const spawnTime = chartNote.time - NOTE_FALL_TIME;
+        const spawnTime = chartNote.time - effectiveNoteFallTime;
         if (currentTime >= spawnTime && currentTime < chartNote.time + MISS_WINDOW) {
           spawnedNoteIds.current.add(noteKey);
           addActiveNote(spawnNote(chartNote));
         }
       }
     },
-    [chart, addActiveNote]
+    [chart, addActiveNote, effectiveNoteFallTime]
   );
 
   const checkMissedNotes = useCallback(
@@ -142,8 +147,9 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       if (mode !== "playing") return;
       if (!useGameStore.getState().gameStarted) return;
 
-      const currentTime = await getCurrentTime();
-      processPlayHit(laneIndex, currentTime);
+      const rawTime = await getCurrentTime();
+      const adjustedTime = rawTime + globalOffset / 1000;
+      processPlayHit(laneIndex, adjustedTime);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -158,7 +164,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [mode, processPlayHit, setLaneActive, addRecordedNote, getCurrentTime]);
+  }, [mode, processPlayHit, setLaneActive, addRecordedNote, getCurrentTime, globalOffset]);
 
   return null;
 }

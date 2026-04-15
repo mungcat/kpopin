@@ -1,23 +1,53 @@
 import type { ChartNote } from "../store/gameStore";
 
-export function chartToJson(notes: ChartNote[]): string {
-  return JSON.stringify(notes, null, 2);
+export interface ChartData {
+  version: 2;
+  startOffset: number;
+  bpm: number;
+  notes: ChartNote[];
+}
+
+export function chartToJson(notes: ChartNote[], startOffset = 0, bpm = 120): string {
+  const data: ChartData = { version: 2, startOffset, bpm, notes };
+  return JSON.stringify(data, null, 2);
+}
+
+export function parseChartData(json: string): { notes: ChartNote[]; startOffset: number; bpm: number } {
+  try {
+    const parsed = JSON.parse(json);
+    if (Array.isArray(parsed)) {
+      return {
+        notes: parsed.filter(isValidNote),
+        startOffset: 0,
+        bpm: 120,
+      };
+    }
+    if (parsed && typeof parsed === "object" && Array.isArray(parsed.notes)) {
+      return {
+        notes: parsed.notes.filter(isValidNote),
+        startOffset: typeof parsed.startOffset === "number" ? parsed.startOffset : 0,
+        bpm: typeof parsed.bpm === "number" ? parsed.bpm : 120,
+      };
+    }
+    return { notes: [], startOffset: 0, bpm: 120 };
+  } catch {
+    return { notes: [], startOffset: 0, bpm: 120 };
+  }
 }
 
 export function parseChart(json: string): ChartNote[] {
-  try {
-    const parsed = JSON.parse(json);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (n) =>
-        typeof n.time === "number" &&
-        typeof n.key === "number" &&
-        n.key >= 1 &&
-        n.key <= 7
-    );
-  } catch {
-    return [];
-  }
+  return parseChartData(json).notes;
+}
+
+function isValidNote(n: unknown): n is ChartNote {
+  return (
+    n !== null &&
+    typeof n === "object" &&
+    typeof (n as ChartNote).time === "number" &&
+    typeof (n as ChartNote).key === "number" &&
+    (n as ChartNote).key >= 1 &&
+    (n as ChartNote).key <= 7
+  );
 }
 
 export function generateDummyChart(durationSeconds: number = 120): ChartNote[] {
@@ -98,33 +128,8 @@ export const LANE_COLORS_DIM = [
   "#00f5ff44",
 ];
 
+export const BASE_NOTE_FALL_TIME = 1.8;
 export const NOTE_FALL_TIME = 1.8;
 export const PERFECT_WINDOW = 0.08;
 export const GREAT_WINDOW = 0.15;
 export const MISS_WINDOW = 0.25;
-
-const LS_EDITOR_KEY = "keybeat_editor_notes";
-
-export function saveChartToStorage(notes: ChartNote[]): void {
-  try {
-    localStorage.setItem(LS_EDITOR_KEY, JSON.stringify(notes));
-  } catch {}
-}
-
-export function loadChartFromStorage(): ChartNote[] | null {
-  try {
-    const raw = localStorage.getItem(LS_EDITOR_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function clearChartStorage(): void {
-  try {
-    localStorage.removeItem(LS_EDITOR_KEY);
-  } catch {}
-}
