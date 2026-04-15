@@ -209,7 +209,7 @@ export default function MenuPage() {
 
   return (
     <div
-      className="bg-[#050510] min-h-dvh flex flex-col items-center relative overflow-x-hidden"
+      className="page-scrollable bg-[#050510] flex flex-col items-center relative"
     >
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[...Array(14)].map((_, i) => (

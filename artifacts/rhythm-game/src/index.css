@@ -57,6 +57,15 @@
     height: 100dvh;
     overflow: hidden;
   }
+
+  /* Menu page gets its own scroll context */
+  .page-scrollable {
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* ─── Judgment Text ─────────────────────────────── */

@@ -24,7 +24,6 @@ import {
   FolderOpen,
   Share2,
   Check,
-  Pencil,
   User,
   Link,
 } from "lucide-react";
@@ -304,24 +303,6 @@ export default function EditorPage() {
     >
       <GameEngine playerRef={playerRef} />
 
-      {videoId && (
-        <div className="absolute inset-0 pointer-events-none z-0">
-          <YouTube
-            videoId={videoId}
-            opts={{
-              width: "100%",
-              height: "100%",
-              playerVars: { autoplay: 0, controls: 0, modestbranding: 1, rel: 0 },
-            }}
-            onReady={onReady}
-            onError={() => setIsVideoReady(true)}
-            className="w-full h-full"
-            style={{ width: "100%", height: "100%", opacity: 0.12 }}
-          />
-          <div className="absolute inset-0 bg-[#050510]/75" />
-        </div>
-      )}
-
       <div className="relative z-10 flex flex-col" style={{ height: "100dvh" }}>
         <div className="px-3 py-2 bg-black/60 backdrop-blur-sm border-b border-white/8 shrink-0">
           <div className="flex items-center gap-2">
@@ -538,6 +519,41 @@ export default function EditorPage() {
             </button>
           </div>
         </div>
+
+        {videoId ? (
+          <div className="shrink-0 border-b border-white/5" style={{ maxHeight: "30dvh" }}>
+            <YouTube
+              key={videoId}
+              videoId={videoId}
+              opts={{
+                width: "100%",
+                height: "100%",
+                playerVars: {
+                  autoplay: 0,
+                  controls: 1,
+                  modestbranding: 1,
+                  rel: 0,
+                  iv_load_policy: 3,
+                },
+              }}
+              onReady={onReady}
+              onError={() => setIsVideoReady(true)}
+              className="w-full"
+              style={{ width: "100%", display: "block", maxHeight: "30dvh", aspectRatio: "16/9" }}
+            />
+          </div>
+        ) : (
+          <div className="shrink-0 flex items-center justify-center gap-2 px-4 py-2 bg-white/3 border-b border-white/5">
+            <p className="text-white/25 text-xs">URL 없이 편집 중 — 타임스탬프만 기록됩니다</p>
+            <button
+              onClick={() => setShowChangeVideo(true)}
+              className="text-cyan-400 text-xs font-bold flex items-center gap-1 hover:text-cyan-300"
+            >
+              <Link className="w-3 h-3" />
+              영상 추가
+            </button>
+          </div>
+        )}
 
         <div className="shrink-0 px-3 pt-2 pb-1">
           <div className="flex gap-1">
