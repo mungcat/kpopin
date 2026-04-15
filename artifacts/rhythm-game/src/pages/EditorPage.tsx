@@ -1,10 +1,10 @@
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import YouTube, { type YouTubeEvent } from "react-youtube";
 import type { YouTubePlayer } from "youtube-player/dist/types";
 import { useGameStore } from "../store/gameStore";
 import GameEngine from "../components/GameEngine";
-import { ArrowLeft, Copy, Trash2, Download, FileJson, X } from "lucide-react";
-import { chartToJson, LANE_KEYS, LANE_COLORS } from "../utils/chart";
+import { ArrowLeft, Copy, Trash2, Download, FileJson, X, Play } from "lucide-react";
+import { chartToJson, LANE_KEYS, LANE_COLORS, saveChartToStorage, clearChartStorage } from "../utils/chart";
 
 export default function EditorPage() {
   const {
@@ -17,13 +17,23 @@ export default function EditorPage() {
     setIsVideoReady,
     addRecordedNote,
     setLaneActive,
-    currentTime,
+    startTestPlay,
   } = useGameStore();
 
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [copied, setCopied] = useState(false);
   const [showJson, setShowJson] = useState(false);
   const lastTimeRef = useRef(0);
+
+  useEffect(() => {
+    if (!videoId) {
+      setIsVideoReady(true);
+    }
+  }, [videoId, setIsVideoReady]);
+
+  useEffect(() => {
+    saveChartToStorage(recordedNotes);
+  }, [recordedNotes]);
 
   const onReady = useCallback((event: YouTubeEvent) => {
     playerRef.current = event.target;
@@ -62,6 +72,11 @@ export default function EditorPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleClearAll = () => {
+    clearRecordedNotes();
+    clearChartStorage();
+  };
+
   const getCurrentTimeValue = useCallback(async () => {
     if (!playerRef.current) return lastTimeRef.current;
     try {
@@ -79,6 +94,11 @@ export default function EditorPage() {
     addRecordedNote({ time: parseFloat(t.toFixed(3)), key: laneIndex + 1 });
     setTimeout(() => setLaneActive(laneIndex, false), 120);
   }, [setLaneActive, addRecordedNote, getCurrentTimeValue]);
+
+  const handleTestPlay = () => {
+    if (recordedNotes.length === 0) return;
+    startTestPlay();
+  };
 
   return (
     <div
@@ -129,8 +149,8 @@ export default function EditorPage() {
         )}
 
         {!videoId && (
-          <div className="p-4 text-center text-white/30 text-xs shrink-0">
-            URL 없이 에디터 모드 — 영상 없이 타임스탬프만 기록됩니다
+          <div className="p-3 text-center text-white/30 text-xs shrink-0">
+            URL 없이 에디터 모드 — 타임스탬프만 기록됩니다
           </div>
         )}
 
@@ -163,14 +183,14 @@ export default function EditorPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 pb-3 min-h-0">
-          <div className="bg-black/30 border border-white/5 rounded-xl p-3 h-full min-h-[120px]">
+          <div className="bg-black/30 border border-white/5 rounded-xl p-3 h-full min-h-[80px]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-white/40 text-xs tracking-widest uppercase">최근 기록</span>
               <div className="flex gap-3">
                 <button onClick={handleCopy} className="text-white/40 hover:text-cyan-300 transition-colors" style={{ touchAction: "manipulation" }}>
                   <Copy className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={clearRecordedNotes} className="text-white/40 hover:text-red-400 transition-colors" style={{ touchAction: "manipulation" }}>
+                <button onClick={handleClearAll} className="text-white/40 hover:text-red-400 transition-colors" style={{ touchAction: "manipulation" }}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -193,6 +213,26 @@ export default function EditorPage() {
               )}
             </div>
           </div>
+        </div>
+
+        <div className="shrink-0 px-3 pb-4">
+          <button
+            onClick={handleTestPlay}
+            disabled={recordedNotes.length === 0}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all"
+            style={{
+              touchAction: "manipulation",
+              background: recordedNotes.length > 0
+                ? "linear-gradient(90deg, #7c3aed, #00f5ff)"
+                : "rgba(255,255,255,0.05)",
+              color: recordedNotes.length > 0 ? "#fff" : "rgba(255,255,255,0.2)",
+              boxShadow: recordedNotes.length > 0 ? "0 0 24px rgba(0,245,255,0.25)" : "none",
+              cursor: recordedNotes.length > 0 ? "pointer" : "not-allowed",
+            }}
+          >
+            <Play className="w-4 h-4" />
+            Test Play ({recordedNotes.length}개 노트)
+          </button>
         </div>
       </div>
 

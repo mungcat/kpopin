@@ -102,3 +102,29 @@ export const NOTE_FALL_TIME = 1.8;
 export const PERFECT_WINDOW = 0.08;
 export const GREAT_WINDOW = 0.15;
 export const MISS_WINDOW = 0.25;
+
+const LS_EDITOR_KEY = "keybeat_editor_notes";
+
+export function saveChartToStorage(notes: ChartNote[]): void {
+  try {
+    localStorage.setItem(LS_EDITOR_KEY, JSON.stringify(notes));
+  } catch {}
+}
+
+export function loadChartFromStorage(): ChartNote[] | null {
+  try {
+    const raw = localStorage.getItem(LS_EDITOR_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearChartStorage(): void {
+  try {
+    localStorage.removeItem(LS_EDITOR_KEY);
+  } catch {}
+}

@@ -6,16 +6,21 @@ import NoteCanvas from "../components/NoteCanvas";
 import JudgmentDisplay from "../components/JudgmentDisplay";
 import GameEngine from "../components/GameEngine";
 import { ArrowLeft } from "lucide-react";
+import { LANE_KEYS, LANE_COLORS } from "../utils/chart";
 
 export default function GamePage() {
   const {
     videoId,
+    videoTitle,
     score,
     combo,
     perfectCount,
     greatCount,
     missCount,
     setIsVideoReady,
+    isVideoReady,
+    gameStarted,
+    setGameStarted,
     setMode,
     resetGame,
     processPlayHit,
@@ -32,6 +37,24 @@ export default function GamePage() {
     }
   }, [videoId, setIsVideoReady]);
 
+  const handleGameStart = useCallback(() => {
+    if (gameStarted || !isVideoReady) return;
+    setGameStarted(true);
+    if (playerRef.current) {
+      playerRef.current.playVideo();
+    }
+  }, [gameStarted, isVideoReady, setGameStarted]);
+
+  useEffect(() => {
+    if (gameStarted || !isVideoReady) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      handleGameStart();
+    };
+    window.addEventListener("keydown", onKey, { once: true });
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gameStarted, isVideoReady, handleGameStart]);
+
   const getCurrentTimeSync = useCallback(async () => {
     if (!playerRef.current) return lastTimeRef.current;
     try {
@@ -45,8 +68,7 @@ export default function GamePage() {
 
   const onReady = useCallback((event: YouTubeEvent) => {
     playerRef.current = event.target;
-    event.target.playVideo();
-    setTimeout(() => setIsVideoReady(true), 500);
+    setIsVideoReady(true);
   }, [setIsVideoReady]);
 
   const onError = useCallback(() => {
@@ -60,10 +82,14 @@ export default function GamePage() {
   };
 
   const handleLaneTouchStart = useCallback(async (laneIndex: number) => {
+    if (!gameStarted) {
+      handleGameStart();
+      return;
+    }
     setLaneActive(laneIndex, true);
     const t = await getCurrentTimeSync();
     processPlayHit(laneIndex, t);
-  }, [processPlayHit, setLaneActive, getCurrentTimeSync]);
+  }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, getCurrentTimeSync]);
 
   const handleLaneTouchEnd = useCallback((laneIndex: number) => {
     setLaneActive(laneIndex, false);
@@ -85,7 +111,7 @@ export default function GamePage() {
                 width: "100%",
                 height: "100%",
                 playerVars: {
-                  autoplay: 1,
+                  autoplay: 0,
                   controls: 0,
                   modestbranding: 1,
                   rel: 0,
@@ -102,7 +128,6 @@ export default function GamePage() {
           <div className="absolute inset-0 bg-gradient-to-b from-[#050510]/70 via-transparent to-[#050510]/80" />
         </div>
       )}
-
 
       <div className="relative z-10 flex flex-col" style={{ height: "100dvh" }}>
         <div className="flex items-center justify-between px-3 py-2 bg-black/50 backdrop-blur-sm border-b border-white/5 shrink-0">
@@ -147,6 +172,64 @@ export default function GamePage() {
             onLaneTouchStart={handleLaneTouchStart}
             onLaneTouchEnd={handleLaneTouchEnd}
           />
+
+          {isVideoReady && !gameStarted && (
+            <div
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center cursor-pointer select-none"
+              style={{ background: "rgba(5,5,16,0.82)", backdropFilter: "blur(6px)" }}
+              onPointerDown={handleGameStart}
+            >
+              {videoTitle && (
+                <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-6 px-6 text-center max-w-xs truncate">
+                  ♪ {videoTitle}
+                </p>
+              )}
+
+              {!videoTitle && !videoId && (
+                <p className="text-white/30 text-xs tracking-widest mb-6">
+                  AUTO-GENERATED CHART
+                </p>
+              )}
+
+              <div className="mb-3">
+                <div
+                  className="text-2xl sm:text-3xl font-black tracking-widest text-transparent bg-clip-text"
+                  style={{
+                    backgroundImage: "linear-gradient(90deg, #00f5ff, #a855f7)",
+                    animation: "pulse-text 1.6s ease-in-out infinite",
+                  }}
+                >
+                  TOUCH TO START
+                </div>
+              </div>
+              <p className="text-white/25 text-xs tracking-widest">
+                or press any key
+              </p>
+
+              <div className="mt-10 flex gap-2 items-center">
+                {LANE_KEYS.map((k, i) => (
+                  <div
+                    key={i}
+                    className="flex flex-col items-center gap-1"
+                  >
+                    <div
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
+                      style={{
+                        borderColor: LANE_COLORS[i] + "55",
+                        color: LANE_COLORS[i],
+                        background: LANE_COLORS[i] + "11",
+                      }}
+                    >
+                      {k}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-white/20 text-[10px] mt-2 tracking-widest">
+                S · D · F · SP · J · K · L
+              </p>
+            </div>
+          )}
         </div>
 
         {videoError && (

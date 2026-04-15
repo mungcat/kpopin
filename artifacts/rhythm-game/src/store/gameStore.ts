@@ -31,6 +31,7 @@ export interface GameState {
   mode: GameMode;
   youtubeUrl: string;
   videoId: string | null;
+  videoTitle: string | null;
   chart: ChartNote[];
   activeNotes: Note[];
   recordedNotes: ChartNote[];
@@ -43,13 +44,16 @@ export interface GameState {
   judgmentEvents: JudgmentEvent[];
   laneActive: boolean[];
   isVideoReady: boolean;
+  gameStarted: boolean;
   currentTime: number;
 
   setYoutubeUrl: (url: string) => void;
   setVideoId: (id: string | null) => void;
+  setVideoTitle: (title: string | null) => void;
   setMode: (mode: GameMode) => void;
   setChart: (chart: ChartNote[]) => void;
   setIsVideoReady: (ready: boolean) => void;
+  setGameStarted: (started: boolean) => void;
   setCurrentTime: (time: number) => void;
   addActiveNote: (note: Note) => void;
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
@@ -59,6 +63,7 @@ export interface GameState {
   setLaneActive: (lane: number, active: boolean) => void;
   removeJudgmentEvent: (id: string) => void;
   resetGame: () => void;
+  startTestPlay: () => void;
 }
 
 let noteIdCounter = 0;
@@ -67,6 +72,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   mode: "menu",
   youtubeUrl: "",
   videoId: null,
+  videoTitle: null,
   chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],
@@ -79,13 +85,16 @@ export const useGameStore = create<GameState>((set, get) => ({
   judgmentEvents: [],
   laneActive: Array(7).fill(false),
   isVideoReady: false,
+  gameStarted: false,
   currentTime: 0,
 
   setYoutubeUrl: (url) => set({ youtubeUrl: url }),
   setVideoId: (id) => set({ videoId: id }),
+  setVideoTitle: (title) => set({ videoTitle: title }),
   setMode: (mode) => set({ mode }),
   setChart: (chart) => set({ chart }),
   setIsVideoReady: (ready) => set({ isVideoReady: ready }),
+  setGameStarted: (started) => set({ gameStarted: started }),
   setCurrentTime: (time) => set({ currentTime: time }),
 
   addActiveNote: (note) =>
@@ -185,9 +194,31 @@ export const useGameStore = create<GameState>((set, get) => ({
       judgmentEvents: [],
       laneActive: Array(7).fill(false),
       isVideoReady: false,
+      gameStarted: false,
       currentTime: 0,
       chart: generateDummyChart(120),
     }),
+
+  startTestPlay: () => {
+    const { recordedNotes } = get();
+    const testChart = [...recordedNotes].sort((a, b) => a.time - b.time);
+    set({
+      chart: testChart,
+      activeNotes: [],
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      perfectCount: 0,
+      greatCount: 0,
+      missCount: 0,
+      judgmentEvents: [],
+      laneActive: Array(7).fill(false),
+      isVideoReady: false,
+      gameStarted: false,
+      currentTime: 0,
+      mode: "playing",
+    });
+  },
 }));
 
 export function spawnNote(chartNote: ChartNote): Note {

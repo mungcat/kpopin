@@ -16,6 +16,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     mode,
     chart,
     isVideoReady,
+    gameStarted,
     setCurrentTime,
     addActiveNote,
     hitNote,
@@ -23,22 +24,27 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     addRecordedNote,
     processPlayHit,
     setMode,
+    videoId,
   } = useGameStore();
 
   const spawnedNoteIds = useRef<Set<string>>(new Set());
   const animFrameRef = useRef<number>(0);
   const lastMissCheckRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
+  const startTimeRef = useRef<number | null>(null);
 
   const getCurrentTime = useCallback(async (): Promise<number> => {
-    if (!playerRef.current) return lastTimeRef.current;
-    try {
-      const t = await playerRef.current.getCurrentTime();
-      lastTimeRef.current = t;
-      return t;
-    } catch {
-      return lastTimeRef.current;
+    if (playerRef.current) {
+      try {
+        const t = await playerRef.current.getCurrentTime();
+        lastTimeRef.current = t;
+        return t;
+      } catch {
+        return lastTimeRef.current;
+      }
     }
+    if (startTimeRef.current === null) return 0;
+    return (performance.now() - startTimeRef.current) / 1000;
   }, [playerRef]);
 
   const spawnNotes = useCallback(
@@ -103,14 +109,20 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     cancelAnimationFrame(animFrameRef.current);
     spawnedNoteIds.current.clear();
     lastMissCheckRef.current = 0;
+    lastTimeRef.current = 0;
 
-    if (mode === "playing" && isVideoReady) {
+    if (mode === "playing" && isVideoReady && gameStarted) {
+      if (!videoId) {
+        startTimeRef.current = performance.now();
+      } else {
+        startTimeRef.current = null;
+      }
       animFrameRef.current = requestAnimationFrame(gameLoop);
     } else if (mode === "editor") {
       animFrameRef.current = requestAnimationFrame(editorLoop);
     }
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [mode, isVideoReady, gameLoop, editorLoop]);
+  }, [mode, isVideoReady, gameStarted, videoId, gameLoop, editorLoop]);
 
   useEffect(() => {
     const handleKeyDown = async (e: KeyboardEvent) => {
@@ -128,6 +140,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       }
 
       if (mode !== "playing") return;
+      if (!useGameStore.getState().gameStarted) return;
+
       const currentTime = await getCurrentTime();
       processPlayHit(laneIndex, currentTime);
     };
