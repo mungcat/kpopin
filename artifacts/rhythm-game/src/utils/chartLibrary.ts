@@ -1,0 +1,146 @@
+import type { ChartNote } from "../store/gameStore";
+
+export interface LibraryEntry {
+  id: string;
+  videoId: string | null;
+  title: string;
+  artist: string;
+  bpm: number;
+  startOffset: number;
+  notes: ChartNote[];
+  noteCount: number;
+  savedAt: number;
+}
+
+const LIBRARY_PREFIX = "keybeat_lib_";
+const INDEX_KEY = "keybeat_lib_index";
+
+function genId(): string {
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getIndex(): string[] {
+  try {
+    const raw = localStorage.getItem(INDEX_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as string[];
+  } catch {
+    return [];
+  }
+}
+
+function setIndex(ids: string[]): void {
+  try {
+    localStorage.setItem(INDEX_KEY, JSON.stringify(ids));
+  } catch {}
+}
+
+export function saveToLibrary(entry: Omit<LibraryEntry, "id" | "savedAt" | "noteCount">): LibraryEntry {
+  const id = genId();
+  const full: LibraryEntry = {
+    ...entry,
+    id,
+    savedAt: Date.now(),
+    noteCount: entry.notes.length,
+  };
+  try {
+    localStorage.setItem(LIBRARY_PREFIX + id, JSON.stringify(full));
+    const idx = getIndex();
+    setIndex([id, ...idx.filter((x) => x !== id)]);
+  } catch {}
+  return full;
+}
+
+export function loadAllFromLibrary(): LibraryEntry[] {
+  const idx = getIndex();
+  const entries: LibraryEntry[] = [];
+  for (const id of idx) {
+    try {
+      const raw = localStorage.getItem(LIBRARY_PREFIX + id);
+      if (!raw) continue;
+      const entry = JSON.parse(raw) as LibraryEntry;
+      entries.push(entry);
+    } catch {}
+  }
+  return entries.sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export function loadFromLibrary(id: string): LibraryEntry | null {
+  try {
+    const raw = localStorage.getItem(LIBRARY_PREFIX + id);
+    if (!raw) return null;
+    return JSON.parse(raw) as LibraryEntry;
+  } catch {
+    return null;
+  }
+}
+
+export function deleteFromLibrary(id: string): void {
+  try {
+    localStorage.removeItem(LIBRARY_PREFIX + id);
+    const idx = getIndex();
+    setIndex(idx.filter((x) => x !== id));
+  } catch {}
+}
+
+export function updateLibraryEntry(id: string, partial: Partial<Omit<LibraryEntry, "id">>): void {
+  const entry = loadFromLibrary(id);
+  if (!entry) return;
+  const updated = { ...entry, ...partial, id };
+  try {
+    localStorage.setItem(LIBRARY_PREFIX + id, JSON.stringify(updated));
+  } catch {}
+}
+
+export function generateShareParam(entry: LibraryEntry): string {
+  const payload = {
+    v: 2,
+    vid: entry.videoId,
+    title: entry.title,
+    artist: entry.artist,
+    bpm: entry.bpm,
+    offset: entry.startOffset,
+    notes: entry.notes,
+  };
+  const json = JSON.stringify(payload);
+  return btoa(unescape(encodeURIComponent(json)));
+}
+
+export function generateShareUrl(entry: LibraryEntry): string {
+  const param = generateShareParam(entry);
+  const base = window.location.origin + window.location.pathname;
+  return `${base}?chart=${param}`;
+}
+
+export interface ParsedShareChart {
+  videoId: string | null;
+  title: string;
+  artist: string;
+  bpm: number;
+  startOffset: number;
+  notes: ChartNote[];
+}
+
+export function parseShareParam(param: string): ParsedShareChart | null {
+  try {
+    const json = decodeURIComponent(escape(atob(param)));
+    const payload = JSON.parse(json);
+    if (!Array.isArray(payload.notes)) return null;
+    return {
+      videoId: payload.vid ?? null,
+      title: payload.title ?? "Shared Chart",
+      artist: payload.artist ?? "Unknown",
+      bpm: typeof payload.bpm === "number" ? payload.bpm : 120,
+      startOffset: typeof payload.offset === "number" ? payload.offset : 0,
+      notes: payload.notes.filter(
+        (n: unknown): n is ChartNote =>
+          n !== null &&
+          typeof n === "object" &&
+          typeof (n as ChartNote).time === "number" &&
+          typeof (n as ChartNote).key === "number"
+      ),
+    };
+  } catch {
+    return null;
+  }
+}

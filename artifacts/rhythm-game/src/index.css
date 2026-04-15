@@ -170,6 +170,30 @@
   }
 }
 
+/* ─── Song Card ─────────────────────────────────── */
+.song-card {
+  will-change: transform;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.song-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.song-card:active {
+  transform: scale(0.98);
+}
+
+/* ─── Scrollbar hide ─────────────────────────────── */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* ─── Lane flash on hit ─────────────────────────── */
 @keyframes lane-flash {
   0%   { opacity: 1; }

@@ -6,6 +6,7 @@ import { useConfigStore } from "../store/configStore";
 import GameEngine from "../components/GameEngine";
 import NoteCanvas from "../components/NoteCanvas";
 import SettingsModal from "../components/SettingsModal";
+import ChartLibraryModal from "../components/ChartLibraryModal";
 import {
   ArrowLeft,
   Play,
@@ -19,14 +20,28 @@ import {
   Copy,
   FileJson,
   X,
+  Save,
+  FolderOpen,
+  Share2,
+  Check,
+  Pencil,
+  User,
+  Link,
 } from "lucide-react";
 import { chartToJson, parseChartData, LANE_KEYS, LANE_COLORS } from "../utils/chart";
 import { saveChartJson, loadChartJson } from "../utils/storage";
+import {
+  saveToLibrary,
+  generateShareUrl,
+  type LibraryEntry,
+} from "../utils/chartLibrary";
+import { extractVideoId } from "../utils/youtube";
 
 export default function EditorPage() {
   const {
     videoId,
     youtubeUrl,
+    setYoutubeUrl,
     recordedNotes,
     setMode,
     resetGame,
@@ -39,6 +54,8 @@ export default function EditorPage() {
     setBpm,
     setChart,
     setStartOffset,
+    setVideoId,
+    setVideoTitle,
     bpm,
     startOffset,
     laneActive,
@@ -51,12 +68,21 @@ export default function EditorPage() {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastTimeRef = useRef(0);
+
   const [showSettings, setShowSettings] = useState(false);
   const [showJson, setShowJson] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const [showChangeVideo, setShowChangeVideo] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [syncFlash, setSyncFlash] = useState(false);
-  const [videoTitle, setVideoTitle] = useState("");
+  const [publishFlash, setPublishFlash] = useState(false);
+  const [savedToLib, setSavedToLib] = useState(false);
+  const [videoTitle, setLocalVideoTitle] = useState("");
+  const [songTitleInput, setSongTitleInput] = useState("");
+  const [artistInput, setArtistInput] = useState("");
+  const [changeVideoInput, setChangeVideoInput] = useState("");
+  const [showInfoEdit, setShowInfoEdit] = useState(false);
 
   useEffect(() => {
     if (!videoId) {
@@ -65,9 +91,18 @@ export default function EditorPage() {
     }
     fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`)
       .then((r) => r.json())
-      .then((d) => setVideoTitle(d.title || ""))
+      .then((d) => {
+        const t = d.title || "";
+        setLocalVideoTitle(t);
+        setVideoTitle(t);
+        if (!songTitleInput) {
+          const parts = t.split(/[-–—|]/);
+          setSongTitleInput(parts[0]?.trim() || t);
+          setArtistInput(parts[1]?.trim() || "");
+        }
+      })
       .catch(() => {});
-  }, [videoId, setIsVideoReady]);
+  }, [videoId]);
 
   useEffect(() => {
     if (!videoId) return;
@@ -141,7 +176,7 @@ export default function EditorPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `keybeat_chart_${videoId || "custom"}.json`;
+    a.download = `keybeat_${videoId || "chart"}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setSaved(true);
@@ -181,11 +216,77 @@ export default function EditorPage() {
     e.target.value = "";
   }, [setBpm, setStartOffset]);
 
+  const handleSaveToLibrary = useCallback(() => {
+    if (recordedNotes.length === 0) return;
+    saveToLibrary({
+      videoId: videoId ?? null,
+      title: songTitleInput || videoTitle || videoId || "Untitled",
+      artist: artistInput || "Unknown",
+      bpm,
+      startOffset,
+      notes: recordedNotes,
+    });
+    setSavedToLib(true);
+    setTimeout(() => setSavedToLib(false), 2500);
+  }, [recordedNotes, videoId, songTitleInput, artistInput, videoTitle, bpm, startOffset]);
+
+  const handlePublish = useCallback(() => {
+    if (recordedNotes.length === 0) return;
+    const entry: LibraryEntry = {
+      id: "preview",
+      videoId: videoId ?? null,
+      title: songTitleInput || videoTitle || "Untitled",
+      artist: artistInput || "Unknown",
+      bpm,
+      startOffset,
+      notes: recordedNotes,
+      noteCount: recordedNotes.length,
+      savedAt: Date.now(),
+    };
+    const url = generateShareUrl(entry);
+    navigator.clipboard.writeText(url).catch(() => {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    });
+    setPublishFlash(true);
+    setTimeout(() => setPublishFlash(false), 3000);
+  }, [recordedNotes, videoId, songTitleInput, artistInput, videoTitle, bpm, startOffset]);
+
+  const handleLoadFromLibrary = useCallback((entry: LibraryEntry) => {
+    useGameStore.setState({ recordedNotes: entry.notes });
+    setBpm(entry.bpm);
+    setStartOffset(entry.startOffset);
+    setSongTitleInput(entry.title);
+    setArtistInput(entry.artist);
+    if (entry.videoId && entry.videoId !== videoId) {
+      setVideoId(entry.videoId);
+      setYoutubeUrl(`https://youtu.be/${entry.videoId}`);
+      setIsVideoReady(false);
+    }
+    setShowLibrary(false);
+  }, [videoId, setBpm, setStartOffset, setVideoId, setYoutubeUrl, setIsVideoReady]);
+
+  const handleChangeVideo = useCallback(() => {
+    const vid = extractVideoId(changeVideoInput.trim());
+    if (!vid) return;
+    setVideoId(vid);
+    setYoutubeUrl(`https://youtu.be/${vid}`);
+    setIsVideoReady(false);
+    setLocalVideoTitle("");
+    setSongTitleInput("");
+    setArtistInput("");
+    setChangeVideoInput("");
+    setShowChangeVideo(false);
+  }, [changeVideoInput, setVideoId, setYoutubeUrl, setIsVideoReady]);
+
   const handleTestPlay = useCallback(() => {
     if (recordedNotes.length === 0) return;
     setSelectedSongId(videoId);
-    const sorted = [...recordedNotes].sort((a, b) => a.time - b.time);
-    setChart(sorted);
+    setChart([...recordedNotes].sort((a, b) => a.time - b.time));
     startTestPlay();
   }, [recordedNotes, setChart, setSelectedSongId, startTestPlay, videoId]);
 
@@ -193,6 +294,8 @@ export default function EditorPage() {
     resetGame();
     setMode("menu");
   };
+
+  const displayTitle = songTitleInput || videoTitle || videoId || "DEMO MODE";
 
   return (
     <div
@@ -213,72 +316,141 @@ export default function EditorPage() {
             onReady={onReady}
             onError={() => setIsVideoReady(true)}
             className="w-full h-full"
-            style={{ width: "100%", height: "100%", opacity: 0.15 }}
+            style={{ width: "100%", height: "100%", opacity: 0.12 }}
           />
-          <div className="absolute inset-0 bg-[#050510]/72" />
+          <div className="absolute inset-0 bg-[#050510]/75" />
         </div>
       )}
 
       <div className="relative z-10 flex flex-col" style={{ height: "100dvh" }}>
-        <div className="px-3 py-2.5 bg-black/60 backdrop-blur-sm border-b border-white/8 flex items-center gap-2 shrink-0">
-          <button onClick={handleBack} className="text-white/40 hover:text-white/80 transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="flex-1 min-w-0">
-            <p className="text-white/75 text-xs font-bold truncate">
-              {videoTitle || videoId || "DEMO MODE"}
-            </p>
-            <p className="text-white/30 text-[10px]">
-              {recordedNotes.length} notes · BPM {bpm}
-              {startOffset > 0 && ` · Start ${startOffset.toFixed(2)}s`}
-            </p>
-          </div>
+        <div className="px-3 py-2 bg-black/60 backdrop-blur-sm border-b border-white/8 shrink-0">
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowJson(true)}
-              className="text-white/35 hover:text-cyan-300 transition-colors"
-            >
-              <FileJson className="w-4 h-4" />
+            <button onClick={handleBack} className="text-white/40 hover:text-white/80 transition-colors shrink-0">
+              <ArrowLeft className="w-4 h-4" />
             </button>
-            <button
-              onClick={() => setShowSettings(true)}
-              className="text-white/35 hover:text-white transition-colors"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
+
+            <div className="flex-1 min-w-0">
+              {showChangeVideo ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={changeVideoInput}
+                    onChange={(e) => setChangeVideoInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleChangeVideo()}
+                    placeholder="YouTube URL..."
+                    autoFocus
+                    className="flex-1 bg-black/50 border border-cyan-500/40 rounded-lg px-2.5 py-1 text-white text-xs focus:outline-none"
+                  />
+                  <button
+                    onClick={handleChangeVideo}
+                    className="text-cyan-300 text-xs font-bold px-2 py-1 bg-cyan-500/20 rounded-lg border border-cyan-500/30"
+                  >
+                    변경
+                  </button>
+                  <button onClick={() => setShowChangeVideo(false)} className="text-white/30">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <p className="text-white/75 text-xs font-bold truncate">{displayTitle}</p>
+                  <button
+                    onClick={() => setShowChangeVideo(true)}
+                    className="text-white/25 hover:text-white/60 shrink-0"
+                    title="영상 변경"
+                  >
+                    <Link className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              {!showChangeVideo && (
+                <p className="text-white/25 text-[10px]">
+                  {recordedNotes.length}노트 · BPM {bpm}
+                  {startOffset > 0 && ` · Start ${startOffset.toFixed(2)}s`}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setShowInfoEdit(!showInfoEdit)}
+                className={`p-1.5 rounded-lg border transition-colors ${showInfoEdit ? "bg-violet-500/20 border-violet-400/30 text-violet-300" : "bg-white/5 border-white/10 text-white/35 hover:text-white"}`}
+                title="곡 정보 편집"
+              >
+                <User className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setShowJson(true)}
+                className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-white/35 hover:text-cyan-300 transition-colors"
+              >
+                <FileJson className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-white/35 hover:text-white transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
+
+          {showInfoEdit && (
+            <div className="flex gap-2 mt-2">
+              <input
+                type="text"
+                value={songTitleInput}
+                onChange={(e) => setSongTitleInput(e.target.value)}
+                placeholder="곡 제목"
+                className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 text-white text-xs placeholder-white/20 focus:outline-none focus:border-violet-400/50"
+              />
+              <input
+                type="text"
+                value={artistInput}
+                onChange={(e) => setArtistInput(e.target.value)}
+                placeholder="아티스트"
+                className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 text-white text-xs placeholder-white/20 focus:outline-none focus:border-violet-400/50"
+              />
+              <button
+                onClick={() => setShowInfoEdit(false)}
+                className="text-white/30 hover:text-white/70 transition-colors"
+              >
+                <Check className="w-4 h-4 text-green-400" />
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-col gap-2 px-3 py-2 bg-black/40 border-b border-white/5 shrink-0">
+        <div className="flex flex-col gap-1.5 px-3 py-2 bg-black/35 border-b border-white/5 shrink-0">
           <div className="flex gap-2 items-center">
-            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 shrink-0">
-              <span className="text-white/35 text-[10px]">BPM</span>
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 shrink-0">
+              <span className="text-white/30 text-[10px]">BPM</span>
               <input
                 type="number"
                 value={bpm}
                 onChange={(e) => setBpm(Math.max(40, Math.min(300, parseInt(e.target.value) || 120)))}
-                className="w-14 bg-transparent text-white font-bold text-sm text-right focus:outline-none"
+                className="w-12 bg-transparent text-white font-bold text-sm text-right focus:outline-none"
               />
             </div>
 
             <button
               onClick={handleSyncStart}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all ${
                 syncFlash
-                  ? "bg-green-500/30 border-green-400 text-green-300"
-                  : "bg-white/5 border-white/10 text-white/50 hover:text-white hover:border-white/25"
+                  ? "bg-green-500/25 border-green-400 text-green-300"
+                  : "bg-white/5 border-white/10 text-white/45 hover:text-white hover:border-white/20"
               }`}
-              title="현재 재생 위치를 비트 기준점으로 설정"
             >
-              <Crosshair className="w-3.5 h-3.5" />
-              {syncFlash ? `${startOffset.toFixed(2)}s ✓` : "Sync Start"}
+              <Crosshair className="w-3 h-3" />
+              {syncFlash ? `${startOffset.toFixed(2)}s ✓` : "Sync"}
             </button>
+
+            <div className="flex-1" />
 
             {!gameStarted ? (
               <button
                 onClick={handleStartRecording}
                 disabled={!isVideoReady}
-                className="ml-auto flex items-center gap-1.5 bg-red-600/30 border border-red-500/50 text-red-300 hover:text-red-200 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 transition-colors"
+                className="flex items-center gap-1.5 bg-red-600/25 border border-red-500/45 text-red-300 hover:text-red-200 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 transition-colors"
               >
                 <Play className="w-3.5 h-3.5" />
                 REC
@@ -286,7 +458,7 @@ export default function EditorPage() {
             ) : (
               <button
                 onClick={handleStopRecording}
-                className="ml-auto flex items-center gap-1.5 bg-red-600/60 border border-red-400 text-white px-3 py-1.5 rounded-lg text-xs font-bold animate-pulse"
+                className="flex items-center gap-1.5 bg-red-600/55 border border-red-400 text-white px-3 py-1.5 rounded-lg text-xs font-bold animate-pulse"
               >
                 <Square className="w-3.5 h-3.5" />
                 STOP
@@ -294,39 +466,72 @@ export default function EditorPage() {
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-1.5 flex-wrap">
             <button
-              onClick={handleClear}
-              className="flex items-center gap-1 bg-white/5 border border-white/10 text-white/40 hover:text-red-300 hover:border-red-500/30 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors"
+              onClick={handleSaveToLibrary}
+              disabled={recordedNotes.length === 0}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all disabled:opacity-35 ${
+                savedToLib
+                  ? "bg-green-500/20 border-green-400 text-green-300"
+                  : "bg-white/5 border-white/10 text-white/50 hover:text-green-300 hover:border-green-500/30"
+              }`}
             >
-              <Trash2 className="w-3 h-3" />
-              초기화
+              {savedToLib ? <Check className="w-3 h-3" /> : <Save className="w-3 h-3" />}
+              {savedToLib ? "저장됨" : "저장"}
             </button>
 
             <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1 bg-white/5 border border-white/10 text-white/40 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors"
+              onClick={() => setShowLibrary(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-white/5 border-white/10 text-white/50 hover:text-cyan-300 hover:border-cyan-500/30 text-xs font-bold transition-colors"
             >
-              <Upload className="w-3 h-3" />
+              <FolderOpen className="w-3 h-3" />
               불러오기
             </button>
 
             <button
+              onClick={handlePublish}
+              disabled={recordedNotes.length === 0}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all disabled:opacity-35 ${
+                publishFlash
+                  ? "bg-violet-500/30 border-violet-400 text-violet-200"
+                  : "bg-violet-500/15 border-violet-500/30 text-violet-300 hover:text-violet-100 hover:border-violet-400/50"
+              }`}
+            >
+              {publishFlash ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
+              {publishFlash ? "링크 복사됨!" : "공유"}
+            </button>
+
+            <div className="flex-1" />
+
+            <button
+              onClick={handleClear}
+              className="flex items-center gap-1 bg-white/4 border border-white/8 text-white/35 hover:text-red-300 hover:border-red-500/25 px-2 py-1.5 rounded-lg text-xs font-bold transition-colors"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1 bg-white/4 border border-white/8 text-white/35 hover:text-white px-2 py-1.5 rounded-lg text-xs font-bold transition-colors"
+            >
+              <Upload className="w-3 h-3" />
+            </button>
+
+            <button
               onClick={handleExport}
-              className={`flex items-center gap-1 border px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1 border px-2 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 saved
                   ? "bg-green-500/20 border-green-500/40 text-green-300"
-                  : "bg-cyan-500/20 border-cyan-500/30 text-cyan-300 hover:text-cyan-100"
+                  : "bg-white/4 border-white/8 text-white/35 hover:text-cyan-300"
               }`}
             >
               <Download className="w-3 h-3" />
-              {saved ? "저장됨!" : "내보내기"}
             </button>
 
             <button
               onClick={handleTestPlay}
               disabled={recordedNotes.length === 0}
-              className="ml-auto flex items-center gap-1 bg-violet-600/30 border border-violet-500/50 text-violet-300 hover:text-violet-100 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-30 transition-colors"
+              className="ml-1 flex items-center gap-1 bg-violet-600/25 border border-violet-500/40 text-violet-300 hover:text-violet-100 px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-30 transition-colors"
             >
               테스트
               <ChevronRight className="w-3 h-3" />
@@ -335,19 +540,19 @@ export default function EditorPage() {
         </div>
 
         <div className="shrink-0 px-3 pt-2 pb-1">
-          <div className="flex gap-1.5">
+          <div className="flex gap-1">
             {LANE_KEYS.map((key, i) => {
               const color = LANE_COLORS[i];
               const active = laneActive[i];
               return (
                 <button
                   key={i}
-                  className="flex-1 h-14 rounded-xl border flex items-center justify-center text-sm font-bold transition-all duration-75"
+                  className="flex-1 h-12 rounded-xl border flex items-center justify-center text-xs font-bold transition-all duration-75"
                   style={{
-                    borderColor: active ? color : "rgba(255,255,255,0.1)",
-                    background: active ? color + "22" : "rgba(0,0,0,0.35)",
-                    color: color,
-                    boxShadow: active ? `0 0 18px ${color}55` : "none",
+                    borderColor: active ? color : "rgba(255,255,255,0.08)",
+                    background: active ? color + "20" : "rgba(0,0,0,0.30)",
+                    color: active ? color : "rgba(255,255,255,0.4)",
+                    boxShadow: active ? `0 0 16px ${color}44` : "none",
                     touchAction: "manipulation",
                   }}
                   onPointerDown={(e) => { e.preventDefault(); handleLaneTap(i); }}
@@ -364,9 +569,9 @@ export default function EditorPage() {
         </div>
 
         {gameStarted && (
-          <div className="absolute top-32 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-red-600/25 border border-red-500/40 text-red-300 px-4 py-2 rounded-full text-xs font-bold pointer-events-none">
-            <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />
-            녹음 중 — 레인 탭 또는 키보드로 노트 입력
+          <div className="absolute top-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-red-600/20 border border-red-500/35 text-red-300 px-4 py-1.5 rounded-full text-xs font-bold pointer-events-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+            녹음 중 — 탭 또는 키보드로 노트 입력
           </div>
         )}
       </div>
@@ -374,7 +579,7 @@ export default function EditorPage() {
       {showJson && (
         <div className="absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-            <span className="text-cyan-300 font-bold text-sm tracking-widest">채보 JSON (v2)</span>
+            <span className="text-cyan-300 font-bold text-sm">채보 JSON (v2)</span>
             <div className="flex items-center gap-3">
               <button
                 onClick={handleCopy}
@@ -407,7 +612,7 @@ export default function EditorPage() {
               ))}
             </div>
             <div className="text-white/40 text-xs mb-3 text-center">
-              총 {recordedNotes.length}개 노트 · BPM {bpm} · Start {startOffset.toFixed(3)}s
+              총 {recordedNotes.length}노트 · BPM {bpm} · Start {startOffset.toFixed(3)}s
             </div>
             <pre className="text-xs text-green-400 font-mono leading-relaxed whitespace-pre-wrap break-all bg-black/40 rounded-xl p-3">
               {chartToJson(recordedNotes, startOffset, bpm)}
@@ -417,6 +622,13 @@ export default function EditorPage() {
       )}
 
       <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
+
+      {showLibrary && (
+        <ChartLibraryModal
+          onClose={() => setShowLibrary(false)}
+          onLoad={handleLoadFromLibrary}
+        />
+      )}
 
       {showSettings && (
         <SettingsModal
