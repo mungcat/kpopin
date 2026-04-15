@@ -1,8 +1,16 @@
 import { useState, useEffect } from "react";
-import { Play, Music, Pencil, BookOpen } from "lucide-react";
+import { Play, Music, Pencil, BookOpen, Star } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { extractVideoId } from "../utils/youtube";
-import { LANE_KEYS, generateDummyChart, loadChartFromStorage } from "../utils/chart";
+import { LANE_KEYS, generateDummyChart } from "../utils/chart";
+import { PRESET_SONGS } from "../data/presetSongs";
+import {
+  loadEditorDraft,
+  loadChart,
+  saveHighScore,
+  loadHighScore,
+  getSongId,
+} from "../utils/storage";
 
 export default function MenuPage() {
   const {
@@ -10,19 +18,31 @@ export default function MenuPage() {
     setYoutubeUrl,
     setVideoId,
     setVideoTitle,
+    setBpm,
     setMode,
     resetGame,
     setChart,
+    setSelectedSongId,
+    bpm,
   } = useGameStore();
 
   const [error, setError] = useState("");
   const [urlInput, setUrlInput] = useState(youtubeUrl);
-  const [savedChartCount, setSavedChartCount] = useState(0);
+  const [bpmInput, setBpmInput] = useState(String(bpm));
+  const [draftCount, setDraftCount] = useState(0);
   const [fetchingTitle, setFetchingTitle] = useState(false);
+  const [highScores, setHighScores] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    const saved = loadChartFromStorage();
-    setSavedChartCount(saved ? saved.length : 0);
+    const draft = loadEditorDraft();
+    setDraftCount(draft ? draft.length : 0);
+
+    const hs: Record<string, number> = {};
+    for (const song of PRESET_SONGS) {
+      hs[song.videoId] = loadHighScore(getSongId(song.videoId));
+    }
+    hs["demo"] = loadHighScore("demo");
+    setHighScores(hs);
   }, []);
 
   const fetchVideoTitle = async (videoId: string): Promise<string | null> => {
@@ -41,11 +61,34 @@ export default function MenuPage() {
     }
   };
 
-  const handleStart = async (mode: "playing" | "editor") => {
+  const parsedBpm = Math.max(40, Math.min(300, parseInt(bpmInput) || 120));
+
+  const handleStart = async (mode: "playing" | "editor", opts?: {
+    videoId?: string;
+    title?: string;
+    bpmOverride?: number;
+    chartOverride?: ReturnType<typeof generateDummyChart>;
+  }) => {
     setError("");
     resetGame();
 
-    if (urlInput.trim()) {
+    const overrideBpm = opts?.bpmOverride ?? parsedBpm;
+    setBpm(overrideBpm);
+
+    if (opts?.videoId) {
+      setVideoId(opts.videoId);
+      setVideoTitle(opts.title ?? null);
+      setSelectedSongId(opts.videoId);
+
+      const saved = loadChart(getSongId(opts.videoId));
+      if (saved && saved.length > 0) {
+        setChart(saved);
+      } else if (opts.chartOverride) {
+        setChart(opts.chartOverride);
+      } else {
+        setChart(generateDummyChart(180));
+      }
+    } else if (urlInput.trim()) {
       const videoId = extractVideoId(urlInput.trim());
       if (!videoId) {
         setError("유효한 유튜브 URL 또는 영상 ID를 입력해주세요.");
@@ -53,17 +96,26 @@ export default function MenuPage() {
       }
       setYoutubeUrl(urlInput.trim());
       setVideoId(videoId);
+      setSelectedSongId(null);
 
       const title = await fetchVideoTitle(videoId);
       setVideoTitle(title);
+
+      const saved = loadChart(getSongId(videoId));
+      if (saved && saved.length > 0) {
+        setChart(saved);
+      } else {
+        setChart(generateDummyChart(180));
+      }
     } else {
       setVideoId(null);
       setVideoTitle(null);
+      setSelectedSongId(null);
 
       if (mode === "playing") {
-        const saved = loadChartFromStorage();
-        if (saved && saved.length > 0) {
-          setChart(saved);
+        const draft = loadEditorDraft();
+        if (draft && draft.length > 0) {
+          setChart(draft);
         } else {
           setChart(generateDummyChart(120));
         }
@@ -77,7 +129,7 @@ export default function MenuPage() {
 
   return (
     <div
-      className="bg-[#050510] flex flex-col items-center justify-center relative overflow-hidden px-4"
+      className="bg-[#050510] flex flex-col items-center relative overflow-hidden"
       style={{ minHeight: "100dvh" }}
     >
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -91,7 +143,7 @@ export default function MenuPage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,245,255,0.06)_0%,transparent_70%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-5 py-8">
+      <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-4 px-4 py-6">
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <Music className="w-6 h-6 text-cyan-400" />
@@ -102,6 +154,56 @@ export default function MenuPage() {
           <p className="text-cyan-300/50 text-xs tracking-widest uppercase">
             YouTube 7Key Rhythm Game
           </p>
+        </div>
+
+        <div className="w-full bg-white/4 border border-cyan-500/15 rounded-2xl overflow-hidden">
+          <div className="px-4 pt-3 pb-1">
+            <div className="flex items-center gap-2 mb-2">
+              <Star className="w-3.5 h-3.5 text-yellow-400" />
+              <span className="text-white/50 text-[10px] font-bold tracking-widest uppercase">추천곡</span>
+            </div>
+          </div>
+          <div className="flex flex-col divide-y divide-white/5">
+            {PRESET_SONGS.map((song) => {
+              const hs = highScores[song.videoId] ?? 0;
+              const hasChart = loadChart(getSongId(song.videoId));
+              return (
+                <button
+                  key={song.id}
+                  className="flex items-center gap-3 px-4 py-3 text-left active:bg-white/5 transition-colors"
+                  style={{ touchAction: "manipulation" }}
+                  onClick={() =>
+                    handleStart("playing", {
+                      videoId: song.videoId,
+                      title: `${song.title} - ${song.artist}`,
+                      bpmOverride: song.bpm,
+                    })
+                  }
+                >
+                  <div
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-black text-xs"
+                    style={{ background: song.color + "22", color: song.color, border: `1px solid ${song.color}44` }}
+                  >
+                    ♪
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-white text-sm font-bold truncate">{song.title}</div>
+                    <div className="text-white/40 text-xs">{song.artist} · {song.bpm} BPM</div>
+                  </div>
+                  <div className="flex flex-col items-end gap-0.5 shrink-0">
+                    {hs > 0 && (
+                      <span className="text-yellow-400 text-[10px] font-mono">{hs.toLocaleString()}</span>
+                    )}
+                    {hasChart ? (
+                      <span className="text-green-400 text-[9px] tracking-wider">채보 있음</span>
+                    ) : (
+                      <span className="text-white/20 text-[9px]">채보 없음</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="w-full bg-white/5 border border-cyan-500/20 rounded-2xl p-4 backdrop-blur-sm space-y-3">
@@ -115,20 +217,32 @@ export default function MenuPage() {
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleStart("playing")}
-              placeholder="https://youtube.com/watch?v=... (비워두면 저장 채보)"
+              placeholder="https://youtube.com/watch?v=..."
               className="w-full bg-black/40 border border-cyan-500/30 rounded-xl px-3 py-2.5 text-white text-sm placeholder-white/15 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/30 transition-all"
             />
             {error && <p className="mt-1.5 text-red-400 text-xs">{error}</p>}
           </div>
 
-          {!urlInput.trim() && savedChartCount > 0 && (
-            <div className="flex items-center gap-2 bg-violet-500/10 border border-violet-500/25 rounded-xl px-3 py-2">
-              <BookOpen className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-              <p className="text-violet-300 text-xs">
-                저장된 채보 {savedChartCount}개 노트 — 게임 시작 시 자동 로드
-              </p>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <label className="text-white/40 text-xs whitespace-nowrap">BPM</label>
+              <input
+                type="number"
+                min={40}
+                max={300}
+                value={bpmInput}
+                onChange={(e) => setBpmInput(e.target.value)}
+                className="w-16 bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-white text-xs text-center focus:outline-none focus:border-cyan-400 tabular-nums"
+              />
             </div>
-          )}
+            <div className="flex-1 h-px bg-white/10" />
+            {!urlInput.trim() && draftCount > 0 && (
+              <div className="flex items-center gap-1.5 text-violet-300 text-[10px]">
+                <BookOpen className="w-3 h-3" />
+                <span>초안 {draftCount}개</span>
+              </div>
+            )}
+          </div>
 
           <div className="flex gap-2">
             <button
@@ -152,15 +266,15 @@ export default function MenuPage() {
           </div>
         </div>
 
-        <div className="w-full bg-white/4 border border-white/8 rounded-2xl p-4 backdrop-blur-sm">
-          <p className="text-white/35 text-[10px] font-semibold tracking-widest uppercase mb-3">
+        <div className="w-full bg-white/4 border border-white/8 rounded-2xl p-3 backdrop-blur-sm">
+          <p className="text-white/35 text-[10px] font-semibold tracking-widest uppercase mb-2">
             키 배치 / 레인
           </p>
           <div className="flex justify-center gap-1.5">
             {LANE_KEYS.map((key, i) => (
               <div key={i} className="flex flex-col items-center gap-1">
                 <div
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border flex items-center justify-center text-xs font-bold"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] font-bold"
                   style={{
                     borderColor: laneColors[i] + "55",
                     color: laneColors[i],
@@ -169,20 +283,14 @@ export default function MenuPage() {
                 >
                   {key}
                 </div>
-                <span className="text-white/25 text-[10px]">{i + 1}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="text-white/20 text-xs text-center space-y-1">
-          <p>Perfect ±80ms / Great ±150ms</p>
-          <p className="text-white/15">
-            {savedChartCount > 0
-              ? `에디터 채보 저장됨 (${savedChartCount}노트) · URL 없이 바로 시작 가능`
-              : "URL 없이 시작하면 자동 생성 채보(2분)로 플레이"}
-          </p>
-        </div>
+        <p className="text-white/15 text-[10px] text-center">
+          Perfect ±80ms · Great ±150ms · 콤보 보너스 최대 3×
+        </p>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { useGameStore } from "../store/gameStore";
 import NoteCanvas from "../components/NoteCanvas";
 import JudgmentDisplay from "../components/JudgmentDisplay";
 import GameEngine from "../components/GameEngine";
+import HitVfxCanvas from "../components/HitVfxCanvas";
 import { ArrowLeft } from "lucide-react";
 import { LANE_KEYS, LANE_COLORS } from "../utils/chart";
 
@@ -25,6 +26,7 @@ export default function GamePage() {
     resetGame,
     processPlayHit,
     setLaneActive,
+    bpm,
   } = useGameStore();
 
   const playerRef = useRef<YouTubePlayer | null>(null);
@@ -95,6 +97,14 @@ export default function GamePage() {
     setLaneActive(laneIndex, false);
   }, [setLaneActive]);
 
+  const comboColor = combo >= 50
+    ? "#ff00ff"
+    : combo >= 20
+    ? "#a855f7"
+    : combo >= 10
+    ? "#00f5ff"
+    : "white";
+
   return (
     <div
       className="bg-[#050510] flex flex-col overflow-hidden relative"
@@ -133,30 +143,36 @@ export default function GamePage() {
         <div className="flex items-center justify-between px-3 py-2 bg-black/50 backdrop-blur-sm border-b border-white/5 shrink-0">
           <button
             onClick={handleBack}
-            className="flex items-center gap-1 text-white/40 active:text-white/80 text-sm transition-colors min-w-[48px]"
+            className="flex items-center gap-1 text-white/40 active:text-white/80 text-sm transition-colors min-w-[44px]"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">메뉴</span>
+            <span className="hidden sm:inline text-xs">메뉴</span>
           </button>
 
-          <div className="flex items-center gap-4 sm:gap-6">
+          <div className="flex items-center gap-3 sm:gap-5">
             <div className="text-center">
-              <div className="text-[10px] text-white/40 tracking-widest">SCORE</div>
-              <div className="text-base sm:text-xl font-black text-cyan-300 tabular-nums leading-tight">
+              <div className="text-[9px] text-white/35 tracking-widest">SCORE</div>
+              <div className="text-sm sm:text-lg font-black text-cyan-300 tabular-nums leading-tight">
                 {score.toLocaleString()}
               </div>
             </div>
             <div className="text-center">
-              <div className="text-[10px] text-white/40 tracking-widest">COMBO</div>
+              <div className="text-[9px] text-white/35 tracking-widest">COMBO</div>
               <div
-                className="text-base sm:text-xl font-black tabular-nums leading-tight transition-colors"
-                style={{
-                  color: combo >= 50 ? "#ff00ff" : combo >= 20 ? "#a855f7" : combo >= 10 ? "#00f5ff" : "white",
-                }}
+                className="text-sm sm:text-lg font-black tabular-nums leading-tight transition-colors"
+                style={{ color: comboColor }}
               >
                 {combo}x
               </div>
             </div>
+            {bpm > 0 && (
+              <div className="text-center hidden sm:block">
+                <div className="text-[9px] text-white/25 tracking-widest">BPM</div>
+                <div className="text-sm font-bold text-white/40 tabular-nums leading-tight">
+                  {bpm}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 text-xs font-semibold">
@@ -172,6 +188,7 @@ export default function GamePage() {
             onLaneTouchStart={handleLaneTouchStart}
             onLaneTouchEnd={handleLaneTouchEnd}
           />
+          <HitVfxCanvas />
 
           {isVideoReady && !gameStarted && (
             <div
@@ -180,18 +197,17 @@ export default function GamePage() {
               onPointerDown={handleGameStart}
             >
               {videoTitle && (
-                <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-6 px-6 text-center max-w-xs truncate">
+                <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-5 px-6 text-center max-w-xs truncate">
                   ♪ {videoTitle}
                 </p>
               )}
-
               {!videoTitle && !videoId && (
-                <p className="text-white/30 text-xs tracking-widest mb-6">
+                <p className="text-white/30 text-xs tracking-widest mb-5">
                   AUTO-GENERATED CHART
                 </p>
               )}
 
-              <div className="mb-3">
+              <div className="mb-2">
                 <div
                   className="text-2xl sm:text-3xl font-black tracking-widest text-transparent bg-clip-text"
                   style={{
@@ -202,30 +218,26 @@ export default function GamePage() {
                   TOUCH TO START
                 </div>
               </div>
-              <p className="text-white/25 text-xs tracking-widest">
+              <p className="text-white/25 text-xs tracking-widest mb-8">
                 or press any key
               </p>
 
-              <div className="mt-10 flex gap-2 items-center">
+              <div className="flex gap-1.5 items-center">
                 {LANE_KEYS.map((k, i) => (
                   <div
                     key={i}
-                    className="flex flex-col items-center gap-1"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
+                    style={{
+                      borderColor: LANE_COLORS[i] + "55",
+                      color: LANE_COLORS[i],
+                      background: LANE_COLORS[i] + "11",
+                    }}
                   >
-                    <div
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
-                      style={{
-                        borderColor: LANE_COLORS[i] + "55",
-                        color: LANE_COLORS[i],
-                        background: LANE_COLORS[i] + "11",
-                      }}
-                    >
-                      {k}
-                    </div>
+                    {k}
                   </div>
                 ))}
               </div>
-              <p className="text-white/20 text-[10px] mt-2 tracking-widest">
+              <p className="text-white/15 text-[10px] mt-2 tracking-widest">
                 S · D · F · SP · J · K · L
               </p>
             </div>

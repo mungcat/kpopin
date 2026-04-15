@@ -32,6 +32,7 @@ export interface GameState {
   youtubeUrl: string;
   videoId: string | null;
   videoTitle: string | null;
+  bpm: number;
   chart: ChartNote[];
   activeNotes: Note[];
   recordedNotes: ChartNote[];
@@ -46,15 +47,18 @@ export interface GameState {
   isVideoReady: boolean;
   gameStarted: boolean;
   currentTime: number;
+  selectedSongId: string | null;
 
   setYoutubeUrl: (url: string) => void;
   setVideoId: (id: string | null) => void;
   setVideoTitle: (title: string | null) => void;
+  setBpm: (bpm: number) => void;
   setMode: (mode: GameMode) => void;
   setChart: (chart: ChartNote[]) => void;
   setIsVideoReady: (ready: boolean) => void;
   setGameStarted: (started: boolean) => void;
   setCurrentTime: (time: number) => void;
+  setSelectedSongId: (id: string | null) => void;
   addActiveNote: (note: Note) => void;
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
   processPlayHit: (laneIndex: number, currentTime: number) => void;
@@ -63,16 +67,24 @@ export interface GameState {
   setLaneActive: (lane: number, active: boolean) => void;
   removeJudgmentEvent: (id: string) => void;
   resetGame: () => void;
+  retryFromResult: () => void;
   startTestPlay: () => void;
 }
 
 let noteIdCounter = 0;
+
+const BASE_SCORE: Record<JudgmentType, number> = {
+  perfect: 300,
+  great: 150,
+  miss: 0,
+};
 
 export const useGameStore = create<GameState>((set, get) => ({
   mode: "menu",
   youtubeUrl: "",
   videoId: null,
   videoTitle: null,
+  bpm: 120,
   chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],
@@ -87,33 +99,35 @@ export const useGameStore = create<GameState>((set, get) => ({
   isVideoReady: false,
   gameStarted: false,
   currentTime: 0,
+  selectedSongId: null,
 
   setYoutubeUrl: (url) => set({ youtubeUrl: url }),
   setVideoId: (id) => set({ videoId: id }),
   setVideoTitle: (title) => set({ videoTitle: title }),
+  setBpm: (bpm) => set({ bpm }),
   setMode: (mode) => set({ mode }),
   setChart: (chart) => set({ chart }),
   setIsVideoReady: (ready) => set({ isVideoReady: ready }),
   setGameStarted: (started) => set({ gameStarted: started }),
   setCurrentTime: (time) => set({ currentTime: time }),
+  setSelectedSongId: (id) => set({ selectedSongId: id }),
 
   addActiveNote: (note) =>
     set((state) => ({ activeNotes: [...state.activeNotes, note] })),
 
   hitNote: (noteId, judgment, lane) =>
     set((state) => {
-      const scoreMap: Record<JudgmentType, number> = {
-        perfect: 300,
-        great: 150,
-        miss: 0,
-      };
-      const newScore = state.score + scoreMap[judgment];
+      const base = BASE_SCORE[judgment];
+      const multiplier = judgment !== "miss"
+        ? 1 + Math.min(state.combo, 100) * 0.02
+        : 1;
+      const gained = Math.round(base * multiplier);
       const newCombo = judgment === "miss" ? 0 : state.combo + 1;
       const newMaxCombo = Math.max(state.maxCombo, newCombo);
       const judgmentId = `j-${Date.now()}-${Math.random()}`;
 
       return {
-        score: newScore,
+        score: state.score + gained,
         combo: newCombo,
         maxCombo: newMaxCombo,
         perfectCount:
@@ -197,6 +211,26 @@ export const useGameStore = create<GameState>((set, get) => ({
       gameStarted: false,
       currentTime: 0,
       chart: generateDummyChart(120),
+      videoId: null,
+      videoTitle: null,
+      selectedSongId: null,
+    }),
+
+  retryFromResult: () =>
+    set({
+      activeNotes: [],
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      perfectCount: 0,
+      greatCount: 0,
+      missCount: 0,
+      judgmentEvents: [],
+      laneActive: Array(7).fill(false),
+      isVideoReady: false,
+      gameStarted: false,
+      currentTime: 0,
+      mode: "playing",
     }),
 
   startTestPlay: () => {

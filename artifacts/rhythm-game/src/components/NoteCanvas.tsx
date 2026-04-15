@@ -15,7 +15,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const activeTouches = useRef<Map<number, number>>(new Map());
-  const { activeNotes, currentTime, laneActive } = useGameStore();
+  const { activeNotes, currentTime, laneActive, bpm, gameStarted } = useGameStore();
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -26,6 +26,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     const W = canvas.width;
     const H = canvas.height;
     const laneW = W / LANE_COUNT;
+    const playH = H - KEY_ZONE_HEIGHT;
 
     ctx.clearRect(0, 0, W, H);
 
@@ -35,7 +36,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       const isActive = laneActive[i];
 
       ctx.fillStyle = "rgba(8, 8, 24, 0.45)";
-      ctx.fillRect(x, 0, laneW - 1, H - KEY_ZONE_HEIGHT);
+      ctx.fillRect(x, 0, laneW - 1, playH);
 
       if (i > 0) {
         ctx.strokeStyle = "rgba(80, 80, 160, 0.25)";
@@ -46,7 +47,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
         ctx.stroke();
       }
 
-      const keyY = H - KEY_ZONE_HEIGHT + 4;
+      const keyY = playH + 4;
       const keyH = KEY_ZONE_HEIGHT - 8;
       const keyX = x + 3;
       const keyW = laneW - 6;
@@ -74,21 +75,67 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       ctx.stroke();
     }
 
-    ctx.strokeStyle = "rgba(0, 245, 255, 0.35)";
+    ctx.strokeStyle = "rgba(0, 245, 255, 0.4)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, H - KEY_ZONE_HEIGHT);
-    ctx.lineTo(W, H - KEY_ZONE_HEIGHT);
+    ctx.moveTo(0, playH);
+    ctx.lineTo(W, playH);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    if (gameStarted && bpm > 0) {
+      const beatInterval = 60 / bpm;
+      const measureInterval = beatInterval * 4;
+      const firstBeat = Math.max(0, Math.floor(currentTime / beatInterval) * beatInterval);
+
+      for (
+        let beatTime = firstBeat;
+        beatTime <= currentTime + NOTE_FALL_TIME + beatInterval;
+        beatTime += beatInterval
+      ) {
+        const timeDiff = beatTime - currentTime;
+        if (timeDiff < 0 || timeDiff > NOTE_FALL_TIME) continue;
+        const lineY = (1 - timeDiff / NOTE_FALL_TIME) * playH;
+
+        const beatIndex = Math.round(beatTime / beatInterval);
+        const isMeasure = beatIndex % 4 === 0;
+        const isHalf = beatIndex % 2 === 0;
+
+        if (isMeasure) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.30)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.20)";
+          ctx.font = "bold 9px monospace";
+          ctx.textAlign = "right";
+          const measureNum = Math.round(beatTime / measureInterval) + 1;
+          ctx.fillText(`M${measureNum}`, W - 4, lineY - 3);
+        } else if (isHalf) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 6]);
+        } else {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 8]);
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(0, lineY);
+        ctx.lineTo(W, lineY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
 
     for (const note of activeNotes) {
       const laneIndex = note.key - 1;
       const x = laneIndex * laneW;
       const timeDiff = note.time - currentTime;
       const progress = 1 - timeDiff / NOTE_FALL_TIME;
-      const noteY = progress * (H - KEY_ZONE_HEIGHT) - NOTE_HEIGHT / 2;
+      const noteY = progress * playH - NOTE_HEIGHT / 2;
 
       if (noteY < -NOTE_HEIGHT || noteY > H) continue;
 
@@ -111,7 +158,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
       ctx.stroke();
     }
-  }, [activeNotes, currentTime, laneActive]);
+  }, [activeNotes, currentTime, laneActive, bpm, gameStarted]);
 
   useEffect(() => {
     draw();
