@@ -6,12 +6,14 @@ import {
   Star,
   Settings,
   Link,
-  Zap,
   Loader2,
   HandMetal,
   FileJson,
   ThumbsUp,
   Trophy,
+  ArrowLeft,
+  Clock,
+  ChevronRight,
 } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
@@ -211,6 +213,9 @@ export default function MenuPage() {
   const [clipboardPasted, setClipboardPasted] = useState(false);
   const [communityTopCharts, setCommunityTopCharts] = useState<CommunityChart[]>([]);
   const [loadingTop, setLoadingTop] = useState(false);
+  const [allCommunityCharts, setAllCommunityCharts] = useState<CommunityChart[]>([]);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const [viewMode, setViewMode] = useState<"home" | "weekly-top" | "latest">("home");
   const fetchRef = useRef(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
 
@@ -259,6 +264,13 @@ export default function MenuPage() {
       .then((data: CommunityChart[]) => setCommunityTopCharts(data))
       .catch(() => {})
       .finally(() => setLoadingTop(false));
+
+    setLoadingAll(true);
+    fetch(`${API}/charts`)
+      .then((r) => r.json())
+      .then((data: CommunityChart[]) => setAllCommunityCharts(data))
+      .catch(() => {})
+      .finally(() => setLoadingAll(false));
   }, []);
 
   const fetchVideoTitle = async (videoId: string): Promise<string | null> => {
@@ -428,6 +440,61 @@ export default function MenuPage() {
       ? "#00f5ff"
       : "#ef4444";
 
+  const latestCharts = allCommunityCharts.slice(0, 3);
+
+  const weeklyTopAll = [...allCommunityCharts].sort((a, b) => {
+    const week = getWeekKey();
+    return (b.weeklyLikes?.[week] ?? 0) - (a.weeklyLikes?.[week] ?? 0);
+  });
+
+  const renderCommunityCard = (chart: CommunityChart, idx?: number, showMedal = false) => {
+    const week = getWeekKey();
+    const weekLikes = chart.weeklyLikes?.[week] ?? 0;
+    const medals = ["🥇", "🥈", "🥉"];
+    return (
+      <div
+        key={chart.id}
+        className="relative rounded-2xl overflow-hidden cursor-pointer border border-white/8 hover:border-yellow-400/30 transition-all duration-200 group"
+        style={{ background: "#0a0a1e", aspectRatio: "16/9" }}
+        onClick={() => startFromCommunityChart(chart)}
+      >
+        {chart.videoId ? (
+          <img
+            src={`https://img.youtube.com/vi/${chart.videoId}/maxresdefault.jpg`}
+            alt={chart.title}
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = `https://img.youtube.com/vi/${chart.videoId}/hqdefault.jpg`;
+            }}
+            loading="lazy"
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Music className="w-10 h-10 text-white/10" />
+          </div>
+        )}
+        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(5,5,16,0.97) 0%, rgba(5,5,16,0.55) 50%, rgba(5,5,16,0.1) 100%)" }} />
+        {showMedal && idx !== undefined && medals[idx] && (
+          <div className="absolute top-2.5 left-2.5 text-base leading-none">{medals[idx]}</div>
+        )}
+        <div className="absolute bottom-0 left-0 right-0 p-2.5">
+          <p className="text-white text-xs font-bold leading-snug truncate">{chart.title}</p>
+          <p className="text-white/40 text-[10px] truncate">{chart.artist}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-[9px] font-bold px-1 py-0.5 rounded" style={{ background: "rgba(0,245,255,0.15)", color: "#00f5ff" }}>
+              {chart.keyMode}K
+            </span>
+            <span className="text-white/30 text-[10px]">BPM {chart.bpm}</span>
+            <div className="ml-auto flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
+              <ThumbsUp className="w-2.5 h-2.5" />
+              {weekLikes}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="page-scrollable bg-[#050510] flex flex-col items-center relative">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -441,6 +508,52 @@ export default function MenuPage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(0,245,255,0.08),transparent)]" />
       </div>
 
+      {viewMode !== "home" ? (
+        <div className="relative z-10 w-full max-w-4xl px-4 py-5 flex flex-col gap-4">
+          <div className="flex items-center gap-3 pb-2 border-b border-white/8">
+            <button
+              onClick={() => setViewMode("home")}
+              className="flex items-center justify-center w-9 h-9 rounded-xl bg-white/5 border border-white/10 text-white/50 hover:text-white hover:bg-white/8 transition-all shrink-0"
+              style={{ touchAction: "manipulation" }}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-2 min-w-0">
+              {viewMode === "weekly-top" ? (
+                <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
+              ) : (
+                <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
+              )}
+              <h2 className="text-sm font-black tracking-widest text-white">
+                {viewMode === "weekly-top" ? "이주의 인기 채보" : "최신 채보"}
+              </h2>
+              {viewMode === "weekly-top" && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-1" style={{ background: "rgba(250,188,36,0.15)", color: "#fbbf24", border: "1px solid rgba(250,188,36,0.35)" }}>WEEKLY</span>
+              )}
+            </div>
+            <span className="ml-auto text-white/20 text-[10px] shrink-0">
+              {viewMode === "weekly-top" ? `${weeklyTopAll.length}개` : `${allCommunityCharts.length}개`}
+            </span>
+          </div>
+
+          {(viewMode === "weekly-top" ? loadingTop : loadingAll) ? (
+            <div className="flex items-center gap-2 text-white/30 text-xs py-10 justify-center">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              불러오는 중...
+            </div>
+          ) : (viewMode === "weekly-top" ? weeklyTopAll : allCommunityCharts).length === 0 ? (
+            <div className="text-center py-12 text-white/20 text-sm">
+              아직 공개된 채보가 없습니다
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(viewMode === "weekly-top" ? weeklyTopAll : allCommunityCharts).map((chart, idx) =>
+                renderCommunityCard(chart, idx, viewMode === "weekly-top")
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="relative z-10 w-full max-w-4xl px-4 py-5 flex flex-col gap-6">
 
         <header className="flex items-center justify-between">
@@ -653,8 +766,15 @@ export default function MenuPage() {
                   WEEKLY
                 </span>
               </div>
-              {!loadingTop && (
-                <span className="text-white/20 text-[10px]">TOP {communityTopCharts.length}</span>
+              {!loadingTop && allCommunityCharts.length > 3 && (
+                <button
+                  onClick={() => setViewMode("weekly-top")}
+                  className="flex items-center gap-1 text-white/30 hover:text-yellow-400 text-[10px] transition-colors"
+                  style={{ touchAction: "manipulation" }}
+                >
+                  더보기
+                  <ChevronRight className="w-3 h-3" />
+                </button>
               )}
             </div>
 
@@ -665,100 +785,49 @@ export default function MenuPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {communityTopCharts.map((chart, idx) => {
-                  const weekKey = getWeekKey();
-                  const weekLikes = chart.weeklyLikes?.[weekKey] ?? 0;
-                  const medals = ["🥇", "🥈", "🥉"];
-                  return (
-                    <div
-                      key={chart.id}
-                      className="relative rounded-2xl overflow-hidden cursor-pointer border border-white/8 hover:border-yellow-400/30 transition-all duration-200 group"
-                      style={{ background: "#0a0a1e", aspectRatio: "16/9" }}
-                      onClick={() => startFromCommunityChart(chart)}
-                    >
-                      {chart.videoId ? (
-                        <img
-                          src={`https://img.youtube.com/vi/${chart.videoId}/maxresdefault.jpg`}
-                          alt={chart.title}
-                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = `https://img.youtube.com/vi/${chart.videoId}/hqdefault.jpg`;
-                          }}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <Music className="w-10 h-10 text-white/10" />
-                        </div>
-                      )}
-                      <div
-                        className="absolute inset-0"
-                        style={{ background: "linear-gradient(to top, rgba(5,5,16,0.97) 0%, rgba(5,5,16,0.55) 50%, rgba(5,5,16,0.1) 100%)" }}
-                      />
-                      <div className="absolute top-2.5 left-2.5 text-base leading-none">{medals[idx] || ""}</div>
-                      <div className="absolute bottom-0 left-0 right-0 p-2.5">
-                        <p className="text-white text-xs font-bold leading-snug truncate">{chart.title}</p>
-                        <p className="text-white/40 text-[10px] truncate">{chart.artist}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span
-                            className="text-[9px] font-bold px-1 py-0.5 rounded"
-                            style={{ background: "rgba(0,245,255,0.15)", color: "#00f5ff" }}
-                          >
-                            {chart.keyMode}K
-                          </span>
-                          <span className="text-white/30 text-[10px]">BPM {chart.bpm}</span>
-                          <div className="ml-auto flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
-                            <ThumbsUp className="w-2.5 h-2.5" />
-                            {weekLikes}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {communityTopCharts.map((chart, idx) => renderCommunityCard(chart, idx, true))}
               </div>
             )}
           </section>
         )}
 
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Zap className="w-3.5 h-3.5 text-cyan-400" />
-              <h2 className="text-white/50 text-xs font-bold tracking-widest uppercase">추천곡</h2>
+        {(loadingAll || allCommunityCharts.length > 0) && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">최신 채보</h2>
+                <span
+                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{ background: "rgba(0,245,255,0.1)", color: "#00f5ff", border: "1px solid rgba(0,245,255,0.25)" }}
+                >
+                  NEW
+                </span>
+              </div>
+              {!loadingAll && allCommunityCharts.length > 3 && (
+                <button
+                  onClick={() => setViewMode("latest")}
+                  className="flex items-center gap-1 text-white/30 hover:text-cyan-400 text-[10px] transition-colors"
+                  style={{ touchAction: "manipulation" }}
+                >
+                  더보기
+                  <ChevronRight className="w-3 h-3" />
+                </button>
+              )}
             </div>
-            <span className="text-white/20 text-[10px]">{PRESET_SONGS.length}곡</span>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {PRESET_SONGS.map((song) => (
-              <SongCard
-                key={song.id}
-                videoId={song.videoId}
-                title={song.title}
-                artist={song.artist}
-                bpm={song.bpm}
-                color={song.color}
-                highScore={highScores[song.videoId] ?? 0}
-                hasChart={!!loadChart(getSongId(song.videoId))}
-                onClick={() =>
-                  startGame("playing", {
-                    videoId: song.videoId,
-                    title: `${song.title} - ${song.artist}`,
-                    bpmOverride: song.bpm,
-                  })
-                }
-                onEdit={() =>
-                  startGame("editor", {
-                    videoId: song.videoId,
-                    title: `${song.title} - ${song.artist}`,
-                    bpmOverride: song.bpm,
-                  })
-                }
-              />
-            ))}
-          </div>
-        </section>
+            {loadingAll ? (
+              <div className="flex items-center gap-2 text-white/30 text-xs py-4">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                불러오는 중...
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {latestCharts.map((chart, idx) => renderCommunityCard(chart, idx, false))}
+              </div>
+            )}
+          </section>
+        )}
 
         <section>
           <div className="bg-white/3 border border-white/8 rounded-2xl p-3.5">
@@ -787,6 +856,7 @@ export default function MenuPage() {
           </p>
         </footer>
       </div>
+      )}
 
       {showSettings && (
         <SettingsModal
