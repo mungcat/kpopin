@@ -6,7 +6,6 @@ import {
   Star,
   Settings,
   Link,
-  Zap,
   Loader2,
   HandMetal,
   FileJson,
@@ -834,42 +833,6 @@ export default function MenuPage() {
               {latestCharts.map((chart, idx) => renderCommunityCard(chart, idx, false))}
             </div>
           )}
-        </section>
-
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <Zap className="w-3.5 h-3.5 text-cyan-400/60" />
-            <h2 className="text-white/40 text-xs font-bold tracking-widest uppercase">추천곡</h2>
-            <span className="text-white/20 text-[10px]">{PRESET_SONGS.length}곡</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {PRESET_SONGS.map((song) => (
-              <SongCard
-                key={song.id}
-                videoId={song.videoId}
-                title={song.title}
-                artist={song.artist}
-                bpm={song.bpm}
-                color={song.color}
-                highScore={highScores[song.videoId] ?? 0}
-                hasChart={!!loadChart(getSongId(song.videoId))}
-                onClick={() =>
-                  startGame("playing", {
-                    videoId: song.videoId,
-                    title: `${song.title} - ${song.artist}`,
-                    bpmOverride: song.bpm,
-                  })
-                }
-                onEdit={() =>
-                  startGame("editor", {
-                    videoId: song.videoId,
-                    title: `${song.title} - ${song.artist}`,
-                    bpmOverride: song.bpm,
-                  })
-                }
-              />
-            ))}
-          </div>
         </section>
 
         <section>
