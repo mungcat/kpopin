@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useGameStore } from "../store/gameStore";
-import { Trophy, RotateCcw, Home, ThumbsUp } from "lucide-react";
+import { Trophy, RotateCcw, Home, ThumbsUp, Share2, Check } from "lucide-react";
 import { saveHighScore, loadHighScore, getSongId } from "../utils/storage";
 
 const API = "/bms-api";
@@ -44,6 +44,7 @@ export default function ResultPage() {
   const [liked, setLiked] = useState(false);
   const [liking, setLiking] = useState(false);
   const [likeCount, setLikeCount] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const songId = getSongId(videoId);
   const totalNotes = chart.length;
@@ -91,6 +92,28 @@ export default function ResultPage() {
       }
     } catch {}
     setLiking(false);
+  };
+
+  const handleShare = async () => {
+    const title = videoTitle || "BMS.tube";
+    const text = `🎶 ${title}\n정확도 ${accuracy.toFixed(1)}% · ${rank.label}랭크 달성!\nBMS.tube에서 도전해보세요!`;
+    const gameUrl = `${window.location.origin}/?v=${videoId}`;
+    const sharePageUrl = videoId
+      ? `${window.location.origin}/bms-api/share?v=${encodeURIComponent(videoId)}&t=${encodeURIComponent(title)}&back=${encodeURIComponent(gameUrl)}`
+      : gameUrl;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `🎶 ${title} - BMS.tube`, text, url: sharePageUrl });
+        return;
+      } catch {}
+    }
+
+    try {
+      await navigator.clipboard.writeText(sharePageUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
   };
 
   const handleRetry = () => {
@@ -223,6 +246,24 @@ export default function ResultPage() {
                 : "채보 추천하기"}
             </button>
           )}
+
+          <button
+            onClick={handleShare}
+            className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-2xl transition-all"
+            style={{
+              touchAction: "manipulation",
+              background: copied
+                ? "rgba(34,197,94,0.15)"
+                : "rgba(0,245,255,0.08)",
+              border: copied
+                ? "1px solid rgba(34,197,94,0.4)"
+                : "1px solid rgba(0,245,255,0.2)",
+              color: copied ? "#4ade80" : "rgba(0,245,255,0.8)",
+            }}
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+            {copied ? "링크 복사됨!" : "공유하기"}
+          </button>
 
           <div className="flex gap-2 w-full">
             <button
