@@ -129,7 +129,9 @@ export function generateShareUrl(entry: LibraryEntry): string {
 
 export function parseShareParam(param: string): ParsedShareChart | null {
   try {
-    const json = decodeURIComponent(escape(atob(param)));
+    // URL searchParams.get() decodes '+' as space — restore for base64
+    const cleaned = param.replace(/ /g, "+");
+    const json = decodeURIComponent(escape(atob(cleaned)));
     const payload = JSON.parse(json);
     if (!Array.isArray(payload.notes)) return null;
     return {
