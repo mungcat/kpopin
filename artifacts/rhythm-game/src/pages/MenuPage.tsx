@@ -19,7 +19,7 @@ import { extractVideoId } from "../utils/youtube";
 import { generateDummyChart } from "../utils/chart";
 import { PRESET_SONGS } from "../data/presetSongs";
 import { loadEditorDraft, loadChart, loadHighScore, getSongId } from "../utils/storage";
-import { loadAllFromLibrary, fetchChartFromUrl, type LibraryEntry } from "../utils/chartLibrary";
+import { loadAllFromLibrary, fetchChartFromUrl, parseShareParam, type LibraryEntry } from "../utils/chartLibrary";
 import SettingsModal from "../components/SettingsModal";
 
 type InputMode = "youtube" | "json" | "unknown" | "empty";
@@ -361,7 +361,15 @@ export default function MenuPage() {
     setFetchingTitle(true);
     setError("");
     try {
-      const loaded = await fetchChartFromUrl(chart.shareUrl);
+      // First try to parse the chart param directly from the shareUrl (no network needed)
+      let loaded = null;
+      try {
+        const urlObj = new URL(chart.shareUrl);
+        const chartParam = urlObj.searchParams.get("chart");
+        if (chartParam) loaded = parseShareParam(chartParam);
+      } catch {}
+      // Fallback: fetch the URL (works for plain JSON chart URLs)
+      if (!loaded) loaded = await fetchChartFromUrl(chart.shareUrl);
       if (!loaded) {
         setError("커뮤니티 채보를 불러올 수 없습니다.");
         return;
