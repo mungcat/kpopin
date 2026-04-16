@@ -6,6 +6,7 @@ import {
   Star,
   Settings,
   Link,
+  Zap,
   Loader2,
   HandMetal,
   FileJson,
@@ -216,6 +217,7 @@ export default function MenuPage() {
   const [loadingTop, setLoadingTop] = useState(false);
   const [allCommunityCharts, setAllCommunityCharts] = useState<CommunityChart[]>([]);
   const [loadingAll, setLoadingAll] = useState(false);
+  const [communityError, setCommunityError] = useState(false);
   const [viewMode, setViewMode] = useState<"home" | "weekly-top" | "latest">("home");
   const fetchRef = useRef(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
@@ -260,18 +262,17 @@ export default function MenuPage() {
     setLibraryEntries(loadAllFromLibrary());
 
     setLoadingTop(true);
-    fetch(`${API}/charts/top`)
-      .then((r) => r.json())
-      .then((data: CommunityChart[]) => setCommunityTopCharts(data))
-      .catch(() => {})
-      .finally(() => setLoadingTop(false));
-
     setLoadingAll(true);
-    fetch(`${API}/charts`)
-      .then((r) => r.json())
-      .then((data: CommunityChart[]) => setAllCommunityCharts(data))
-      .catch(() => {})
-      .finally(() => setLoadingAll(false));
+    Promise.all([
+      fetch(`${API}/charts/top`).then((r) => r.json()),
+      fetch(`${API}/charts`).then((r) => r.json()),
+    ])
+      .then(([top, all]) => {
+        setCommunityTopCharts(Array.isArray(top) ? top : []);
+        setAllCommunityCharts(Array.isArray(all) ? all : []);
+      })
+      .catch(() => { setCommunityError(true); })
+      .finally(() => { setLoadingTop(false); setLoadingAll(false); });
   }, []);
 
   const fetchVideoTitle = async (videoId: string): Promise<string | null> => {
@@ -755,81 +756,121 @@ export default function MenuPage() {
           </section>
         )}
 
-        {(loadingTop || communityTopCharts.length > 0) && (
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Trophy className="w-3.5 h-3.5 text-yellow-400" />
-                <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">이주의 인기 채보</h2>
-                <span
-                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                  style={{ background: "rgba(250,188,36,0.15)", color: "#fbbf24", border: "1px solid rgba(250,188,36,0.35)" }}
-                >
-                  WEEKLY
-                </span>
-              </div>
-              {!loadingTop && allCommunityCharts.length > 3 && (
-                <button
-                  onClick={() => setViewMode("weekly-top")}
-                  className="flex items-center gap-1 text-white/30 hover:text-yellow-400 text-[10px] transition-colors"
-                  style={{ touchAction: "manipulation" }}
-                >
-                  더보기
-                  <ChevronRight className="w-3 h-3" />
-                </button>
-              )}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-3.5 h-3.5 text-yellow-400" />
+              <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">이주의 인기 채보</h2>
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                style={{ background: "rgba(250,188,36,0.15)", color: "#fbbf24", border: "1px solid rgba(250,188,36,0.35)" }}
+              >
+                WEEKLY
+              </span>
             </div>
-
-            {loadingTop ? (
-              <div className="flex items-center gap-2 text-white/30 text-xs py-4">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                불러오는 중...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {communityTopCharts.map((chart, idx) => renderCommunityCard(chart, idx, true))}
-              </div>
+            {!loadingTop && !communityError && allCommunityCharts.length > 3 && (
+              <button
+                onClick={() => setViewMode("weekly-top")}
+                className="flex items-center gap-1 text-white/30 hover:text-yellow-400 text-[10px] transition-colors"
+                style={{ touchAction: "manipulation" }}
+              >
+                더보기
+                <ChevronRight className="w-3 h-3" />
+              </button>
             )}
-          </section>
-        )}
+          </div>
 
-        {(loadingAll || allCommunityCharts.length > 0) && (
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">최신 채보</h2>
-                <span
-                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                  style={{ background: "rgba(0,245,255,0.1)", color: "#00f5ff", border: "1px solid rgba(0,245,255,0.25)" }}
-                >
-                  NEW
-                </span>
-              </div>
-              {!loadingAll && allCommunityCharts.length > 3 && (
-                <button
-                  onClick={() => setViewMode("latest")}
-                  className="flex items-center gap-1 text-white/30 hover:text-cyan-400 text-[10px] transition-colors"
-                  style={{ touchAction: "manipulation" }}
-                >
-                  더보기
-                  <ChevronRight className="w-3 h-3" />
-                </button>
-              )}
+          {loadingTop ? (
+            <div className="flex items-center gap-2 text-white/30 text-xs py-4">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              불러오는 중...
             </div>
+          ) : communityError ? (
+            <p className="text-white/20 text-xs py-3">서버에 연결할 수 없습니다</p>
+          ) : communityTopCharts.length === 0 ? (
+            <p className="text-white/20 text-xs py-3">아직 추천된 채보가 없습니다 — 먼저 채보를 공유해보세요!</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {communityTopCharts.map((chart, idx) => renderCommunityCard(chart, idx, true))}
+            </div>
+          )}
+        </section>
 
-            {loadingAll ? (
-              <div className="flex items-center gap-2 text-white/30 text-xs py-4">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                불러오는 중...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {latestCharts.map((chart, idx) => renderCommunityCard(chart, idx, false))}
-              </div>
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Clock className="w-3.5 h-3.5 text-cyan-400" />
+              <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">최신 채보</h2>
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                style={{ background: "rgba(0,245,255,0.1)", color: "#00f5ff", border: "1px solid rgba(0,245,255,0.25)" }}
+              >
+                NEW
+              </span>
+            </div>
+            {!loadingAll && !communityError && allCommunityCharts.length > 3 && (
+              <button
+                onClick={() => setViewMode("latest")}
+                className="flex items-center gap-1 text-white/30 hover:text-cyan-400 text-[10px] transition-colors"
+                style={{ touchAction: "manipulation" }}
+              >
+                더보기
+                <ChevronRight className="w-3 h-3" />
+              </button>
             )}
-          </section>
-        )}
+          </div>
+
+          {loadingAll ? (
+            <div className="flex items-center gap-2 text-white/30 text-xs py-4">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              불러오는 중...
+            </div>
+          ) : communityError ? (
+            <p className="text-white/20 text-xs py-3">서버에 연결할 수 없습니다</p>
+          ) : latestCharts.length === 0 ? (
+            <p className="text-white/20 text-xs py-3">아직 등록된 채보가 없습니다 — 에디터에서 첫 번째 채보를 만들어보세요!</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {latestCharts.map((chart, idx) => renderCommunityCard(chart, idx, false))}
+            </div>
+          )}
+        </section>
+
+        <section>
+          <div className="flex items-center gap-2 mb-3">
+            <Zap className="w-3.5 h-3.5 text-cyan-400/60" />
+            <h2 className="text-white/40 text-xs font-bold tracking-widest uppercase">추천곡</h2>
+            <span className="text-white/20 text-[10px]">{PRESET_SONGS.length}곡</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {PRESET_SONGS.map((song) => (
+              <SongCard
+                key={song.id}
+                videoId={song.videoId}
+                title={song.title}
+                artist={song.artist}
+                bpm={song.bpm}
+                color={song.color}
+                highScore={highScores[song.videoId] ?? 0}
+                hasChart={!!loadChart(getSongId(song.videoId))}
+                onClick={() =>
+                  startGame("playing", {
+                    videoId: song.videoId,
+                    title: `${song.title} - ${song.artist}`,
+                    bpmOverride: song.bpm,
+                  })
+                }
+                onEdit={() =>
+                  startGame("editor", {
+                    videoId: song.videoId,
+                    title: `${song.title} - ${song.artist}`,
+                    bpmOverride: song.bpm,
+                  })
+                }
+              />
+            ))}
+          </div>
+        </section>
 
         <section>
           <div className="bg-white/3 border border-white/8 rounded-2xl p-3.5">
