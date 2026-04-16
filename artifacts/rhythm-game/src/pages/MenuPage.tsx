@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Play,
   Music,
@@ -6,8 +6,10 @@ import {
   Star,
   Settings,
   Link,
-  ChevronRight,
   Zap,
+  Loader2,
+  HandMetal,
+  FileJson,
 } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
@@ -15,7 +17,20 @@ import { extractVideoId } from "../utils/youtube";
 import { generateDummyChart } from "../utils/chart";
 import { PRESET_SONGS } from "../data/presetSongs";
 import { loadEditorDraft, loadChart, loadHighScore, getSongId } from "../utils/storage";
+import { loadAllFromLibrary, fetchChartFromUrl, type LibraryEntry } from "../utils/chartLibrary";
 import SettingsModal from "../components/SettingsModal";
+
+type InputMode = "youtube" | "json" | "unknown" | "empty";
+
+function detectInputMode(val: string): InputMode {
+  if (!val.trim()) return "empty";
+  if (extractVideoId(val.trim())) return "youtube";
+  try {
+    const url = new URL(val.trim());
+    if (url.protocol === "http:" || url.protocol === "https:") return "json";
+  } catch {}
+  return "unknown";
+}
 
 function SongCard({
   videoId,
@@ -25,23 +40,30 @@ function SongCard({
   color,
   highScore,
   hasChart,
+  isHandmade,
+  noteCount,
   onClick,
   onEdit,
 }: {
-  videoId: string;
+  videoId: string | null;
   title: string;
   artist: string;
   bpm: number;
   color: string;
   highScore: number;
   hasChart: boolean;
+  isHandmade?: boolean;
+  noteCount?: number;
   onClick: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   const [thumbError, setThumbError] = useState(false);
-  const thumb = thumbError
-    ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-    : `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+  const thumb =
+    videoId
+      ? thumbError
+        ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+        : `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
+      : null;
 
   return (
     <div
@@ -49,13 +71,20 @@ function SongCard({
       style={{ aspectRatio: "16/9", background: "#0a0a1e" }}
       onClick={onClick}
     >
-      <img
-        src={thumb}
-        alt={title}
-        className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        onError={() => setThumbError(true)}
-        loading="lazy"
-      />
+      {thumb ? (
+        <img
+          src={thumb}
+          alt={title}
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          onError={() => setThumbError(true)}
+          loading="lazy"
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Music className="w-10 h-10 text-white/10" />
+        </div>
+      )}
+
       <div
         className="absolute inset-0"
         style={{
@@ -67,14 +96,24 @@ function SongCard({
         style={{ background: `${color}18`, boxShadow: `inset 0 0 0 2px ${color}44` }}
       />
 
+      {isHandmade && (
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-violet-500/30 border border-violet-400/60 text-violet-300 text-[9px] font-bold px-1.5 py-0.5 rounded-full backdrop-blur-sm">
+          <HandMetal className="w-2.5 h-2.5" />
+          HANDMADE
+        </div>
+      )}
+
       <div className="absolute bottom-0 left-0 right-0 p-3">
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-white font-black text-sm sm:text-base leading-tight truncate drop-shadow-lg">{title}</p>
-            <p className="text-white/55 text-xs mt-0.5 truncate">{artist} · {bpm} BPM</p>
+            <p className="text-white/55 text-xs mt-0.5 truncate">
+              {artist} · {bpm} BPM
+              {noteCount != null && ` · ${noteCount}노트`}
+            </p>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
-            {hasChart && (
+            {hasChart && !isHandmade && (
               <span
                 className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
                 style={{ background: `${color}30`, color, border: `1px solid ${color}55` }}
@@ -100,14 +139,16 @@ function SongCard({
         </div>
       </div>
 
-      <button
-        onClick={(e) => { e.stopPropagation(); onEdit(); }}
-        className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-black/50 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/60 hover:text-white hover:bg-black/70"
-        title="에디터로 열기"
-        style={{ touchAction: "manipulation" }}
-      >
-        <Pencil className="w-3 h-3" />
-      </button>
+      {onEdit && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onEdit(); }}
+          className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-black/50 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/60 hover:text-white hover:bg-black/70"
+          title="에디터로 열기"
+          style={{ touchAction: "manipulation" }}
+        >
+          <Pencil className="w-3 h-3" />
+        </button>
+      )}
     </div>
   );
 }
@@ -123,6 +164,7 @@ export default function MenuPage() {
     resetGame,
     setChart,
     setSelectedSongId,
+    setStartOffset,
     bpm,
   } = useGameStore();
 
@@ -135,6 +177,10 @@ export default function MenuPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [highScores, setHighScores] = useState<Record<string, number>>({});
   const [urlFocused, setUrlFocused] = useState(false);
+  const [libraryEntries, setLibraryEntries] = useState<LibraryEntry[]>([]);
+  const fetchRef = useRef(false);
+
+  const inputMode = detectInputMode(urlInput);
 
   useEffect(() => {
     const hs: Record<string, number> = {};
@@ -142,11 +188,11 @@ export default function MenuPage() {
       hs[song.videoId] = loadHighScore(getSongId(song.videoId));
     }
     setHighScores(hs);
+    setLibraryEntries(loadAllFromLibrary());
   }, []);
 
   const fetchVideoTitle = async (videoId: string): Promise<string | null> => {
     try {
-      setFetchingTitle(true);
       const res = await fetch(
         `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`
       );
@@ -155,8 +201,6 @@ export default function MenuPage() {
       return data.title ?? null;
     } catch {
       return null;
-    } finally {
-      setFetchingTitle(false);
     }
   };
 
@@ -187,7 +231,9 @@ export default function MenuPage() {
       setYoutubeUrl(urlInput.trim());
       setVideoId(vid);
       setSelectedSongId(null);
+      setFetchingTitle(true);
       const title = await fetchVideoTitle(vid);
+      setFetchingTitle(false);
       setVideoTitle(title);
       const saved = loadChart(getSongId(vid));
       setChart(saved && saved.length > 0 ? saved : generateDummyChart(180));
@@ -203,14 +249,79 @@ export default function MenuPage() {
     setMode(mode);
   };
 
-  const vidFromInput = extractVideoId(urlInput.trim());
+  const startFromJsonUrl = async (url: string, mode: "playing" | "editor") => {
+    if (fetchRef.current) return;
+    fetchRef.current = true;
+    setFetchingTitle(true);
+    setError("");
+    try {
+      const chart = await fetchChartFromUrl(url);
+      if (!chart) {
+        setError("JSON 채보 파일을 불러올 수 없습니다. URL과 CORS 정책을 확인해주세요.");
+        return;
+      }
+      resetGame();
+      if (chart.videoId) setVideoId(chart.videoId);
+      else setVideoId(null);
+      setVideoTitle(chart.title);
+      setBpm(chart.bpm);
+      setStartOffset(chart.startOffset);
+      setChart(chart.notes);
+      setSelectedSongId(null);
+      setMode(mode);
+    } catch {
+      setError("URL을 불러오는 중 오류가 발생했습니다.");
+    } finally {
+      setFetchingTitle(false);
+      fetchRef.current = false;
+    }
+  };
+
+  const handleSubmit = (mode: "playing" | "editor") => {
+    if (inputMode === "json") {
+      startFromJsonUrl(urlInput.trim(), mode);
+    } else {
+      startGame(mode);
+    }
+  };
+
+  const startFromLibraryEntry = (entry: LibraryEntry, mode: "playing" | "editor") => {
+    resetGame();
+    if (entry.videoId) {
+      setVideoId(entry.videoId);
+      setYoutubeUrl(`https://www.youtube.com/watch?v=${entry.videoId}`);
+    } else {
+      setVideoId(null);
+    }
+    setVideoTitle(entry.title);
+    setBpm(entry.bpm);
+    setStartOffset(entry.startOffset);
+    setChart(entry.notes);
+    setSelectedSongId(null);
+    setMode(mode);
+  };
+
   const laneColors = ["#00f5ff", "#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7", "#00f5ff"];
   const laneKeys = ["S", "D", "F", "SP", "J", "K", "L"];
 
+  const inputHint =
+    inputMode === "json"
+      ? "JSON 채보 파일 URL 감지됨"
+      : inputMode === "youtube"
+      ? "YouTube URL 감지됨"
+      : inputMode === "unknown"
+      ? "인식할 수 없는 URL"
+      : null;
+
+  const inputHintColor =
+    inputMode === "json"
+      ? "#a855f7"
+      : inputMode === "youtube"
+      ? "#00f5ff"
+      : "#ef4444";
+
   return (
-    <div
-      className="page-scrollable bg-[#050510] flex flex-col items-center relative"
-    >
+    <div className="page-scrollable bg-[#050510] flex flex-col items-center relative">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[...Array(14)].map((_, i) => (
           <div
@@ -251,15 +362,26 @@ export default function MenuPage() {
         <div
           className={`w-full rounded-2xl border transition-all duration-200 overflow-hidden ${
             urlFocused
-              ? "border-cyan-400/50 shadow-[0_0_30px_rgba(0,245,255,0.15)]"
+              ? inputMode === "json"
+                ? "border-violet-400/50 shadow-[0_0_30px_rgba(168,85,247,0.15)]"
+                : "border-cyan-400/50 shadow-[0_0_30px_rgba(0,245,255,0.15)]"
               : "border-white/10"
           }`}
           style={{ background: "rgba(10,10,30,0.8)", backdropFilter: "blur(12px)" }}
         >
           <div className="px-4 pt-4 pb-3">
             <div className="flex items-center gap-2 mb-2">
-              <Link className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="text-cyan-300/70 text-xs font-bold tracking-widest uppercase">YouTube URL로 바로 시작</span>
+              {inputMode === "json" ? (
+                <FileJson className="w-3.5 h-3.5 text-violet-400" />
+              ) : (
+                <Link className="w-3.5 h-3.5 text-cyan-400" />
+              )}
+              <span
+                className="text-xs font-bold tracking-widest uppercase transition-colors"
+                style={{ color: urlFocused && inputHint ? inputHintColor : "rgba(0,245,255,0.7)" }}
+              >
+                {inputHint && urlFocused ? inputHint : "YouTube URL · JSON 채보 URL"}
+              </span>
             </div>
             <div className="flex gap-2">
               <div className="flex-1 relative">
@@ -269,43 +391,58 @@ export default function MenuPage() {
                   onChange={(e) => { setUrlInput(e.target.value); setError(""); }}
                   onFocus={() => setUrlFocused(true)}
                   onBlur={() => setUrlFocused(false)}
-                  onKeyDown={(e) => e.key === "Enter" && startGame("playing")}
-                  placeholder="https://youtube.com/watch?v=..."
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmit("playing")}
+                  placeholder="YouTube URL 또는 JSON 채보 파일 URL..."
                   className="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-white/15 focus:outline-none focus:border-cyan-400/60 transition-colors"
                 />
-                {vidFromInput && (
+                {inputMode !== "empty" && inputMode !== "unknown" && (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                    <div
+                      className="w-2 h-2 rounded-full animate-pulse"
+                      style={{ background: inputMode === "json" ? "#a855f7" : "#4ade80" }}
+                    />
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl px-3">
-                <span className="text-white/30 text-xs">BPM</span>
-                <input
-                  type="number"
-                  min={40} max={300}
-                  value={bpmInput}
-                  onChange={(e) => setBpmInput(e.target.value)}
-                  className="w-12 bg-transparent text-white text-sm font-bold text-right focus:outline-none tabular-nums"
-                />
-              </div>
+              {inputMode !== "json" && (
+                <div className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl px-3">
+                  <span className="text-white/30 text-xs">BPM</span>
+                  <input
+                    type="number"
+                    min={40}
+                    max={300}
+                    value={bpmInput}
+                    onChange={(e) => setBpmInput(e.target.value)}
+                    className="w-12 bg-transparent text-white text-sm font-bold text-right focus:outline-none tabular-nums"
+                  />
+                </div>
+              )}
             </div>
             {error && <p className="text-red-400 text-xs mt-1.5">{error}</p>}
+            {inputMode === "json" && !error && (
+              <p className="text-violet-400/60 text-[10px] mt-1.5">
+                GitHub Gist, Raw JSON 파일 등 외부 채보 URL을 지원합니다
+              </p>
+            )}
           </div>
 
           <div className="flex border-t border-white/8">
             <button
-              onClick={() => startGame("playing")}
+              onClick={() => handleSubmit("playing")}
               disabled={fetchingTitle}
               className="flex-1 flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-cyan-500/20 to-violet-500/20 hover:from-cyan-500/30 hover:to-violet-500/30 text-white font-bold text-sm transition-all disabled:opacity-50"
               style={{ touchAction: "manipulation" }}
             >
-              <Play className="w-4 h-4" />
-              {fetchingTitle ? "로딩 중..." : "게임 시작"}
+              {fetchingTitle ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4" />
+              )}
+              {fetchingTitle ? "불러오는 중..." : "게임 시작"}
             </button>
             <div className="w-px bg-white/8" />
             <button
-              onClick={() => startGame("editor")}
+              onClick={() => handleSubmit("editor")}
               disabled={fetchingTitle}
               className="flex-1 flex items-center justify-center gap-2 py-3 bg-white/3 hover:bg-white/6 text-violet-300 font-bold text-sm transition-all disabled:opacity-50"
               style={{ touchAction: "manipulation" }}
@@ -348,6 +485,42 @@ export default function MenuPage() {
                   </button>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {libraryEntries.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <HandMetal className="w-3.5 h-3.5 text-violet-400" />
+                <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">내가 만든 채보</h2>
+                <span
+                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{ background: "rgba(168,85,247,0.2)", color: "#a855f7", border: "1px solid rgba(168,85,247,0.4)" }}
+                >
+                  HANDMADE
+                </span>
+              </div>
+              <span className="text-white/20 text-[10px]">{libraryEntries.length}개</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {libraryEntries.slice(0, 6).map((entry) => (
+                <SongCard
+                  key={entry.id}
+                  videoId={entry.videoId}
+                  title={entry.title || "제목 없음"}
+                  artist={entry.artist || "Unknown"}
+                  bpm={entry.bpm}
+                  color="#a855f7"
+                  highScore={entry.videoId ? loadHighScore(getSongId(entry.videoId)) : 0}
+                  hasChart={true}
+                  isHandmade={true}
+                  noteCount={entry.noteCount}
+                  onClick={() => startFromLibraryEntry(entry, "playing")}
+                  onEdit={() => startFromLibraryEntry(entry, "editor")}
+                />
+              ))}
             </div>
           </section>
         )}

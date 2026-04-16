@@ -92,6 +92,15 @@ export function updateLibraryEntry(id: string, partial: Partial<Omit<LibraryEntr
   } catch {}
 }
 
+export interface ParsedShareChart {
+  videoId: string | null;
+  title: string;
+  artist: string;
+  bpm: number;
+  startOffset: number;
+  notes: ChartNote[];
+}
+
 export function generateShareParam(entry: LibraryEntry): string {
   const payload = {
     v: 2,
@@ -109,16 +118,10 @@ export function generateShareParam(entry: LibraryEntry): string {
 export function generateShareUrl(entry: LibraryEntry): string {
   const param = generateShareParam(entry);
   const base = window.location.origin + window.location.pathname;
+  if (entry.videoId) {
+    return `${base}?v=${entry.videoId}&chart=${param}`;
+  }
   return `${base}?chart=${param}`;
-}
-
-export interface ParsedShareChart {
-  videoId: string | null;
-  title: string;
-  artist: string;
-  bpm: number;
-  startOffset: number;
-  notes: ChartNote[];
 }
 
 export function parseShareParam(param: string): ParsedShareChart | null {
@@ -139,6 +142,40 @@ export function parseShareParam(param: string): ParsedShareChart | null {
           typeof (n as ChartNote).time === "number" &&
           typeof (n as ChartNote).key === "number"
       ),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchChartFromUrl(url: string): Promise<ParsedShareChart | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const payload = await res.json();
+    if (!Array.isArray(payload.notes)) return null;
+    const notes = (payload.notes as unknown[]).filter(
+      (n): n is ChartNote =>
+        n !== null &&
+        typeof n === "object" &&
+        typeof (n as ChartNote).time === "number" &&
+        typeof (n as ChartNote).key === "number"
+    );
+    return {
+      videoId: payload.videoId ?? payload.vid ?? null,
+      title: payload.title ?? "External Chart",
+      artist: payload.artist ?? "Unknown",
+      bpm: typeof payload.bpm === "number" ? payload.bpm : 120,
+      startOffset:
+        typeof payload.startOffset === "number"
+          ? payload.startOffset
+          : typeof payload.offset === "number"
+          ? payload.offset
+          : 0,
+      notes,
     };
   } catch {
     return null;
