@@ -34,6 +34,7 @@ import {
   generateShareUrl,
   type LibraryEntry,
 } from "../utils/chartLibrary";
+import { apiFetch } from "../utils/api";
 import { extractVideoId } from "../utils/youtube";
 
 export default function EditorPage() {
@@ -254,7 +255,7 @@ export default function EditorPage() {
     setSavedToLib(true);
     setTimeout(() => setSavedToLib(false), 2500);
     const shareUrl = generateShareUrl(entry);
-    fetch("/bms-api/charts", {
+    apiFetch("/charts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

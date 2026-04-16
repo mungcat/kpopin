@@ -8,6 +8,7 @@ import {
   parseShareParam,
   type LibraryEntry,
 } from "../utils/chartLibrary";
+import { apiFetch } from "../utils/api";
 
 interface ChartLibraryModalProps {
   onClose: () => void;
@@ -67,7 +68,7 @@ export default function ChartLibraryModal({ onClose, onLoad }: ChartLibraryModal
     setCommunityLoading(true);
     setCommunityError(null);
     try {
-      const res = await fetch("/bms-api/charts");
+      const res = await apiFetch("/charts");
       if (!res.ok) throw new Error("서버 오류");
       const data = await res.json();
       setCommunityCharts(Array.isArray(data) ? data : []);
@@ -114,7 +115,7 @@ export default function ChartLibraryModal({ onClose, onLoad }: ChartLibraryModal
     setPublishingId(entry.id);
     try {
       const shareUrl = generateShareUrl(entry);
-      const res = await fetch("/bms-api/charts", {
+      const res = await apiFetch("/charts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
