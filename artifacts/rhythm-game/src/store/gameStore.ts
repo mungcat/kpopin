@@ -13,11 +13,13 @@ export interface Note {
   id: string;
   time: number;
   key: number;
+  duration?: number;
 }
 
 export interface ChartNote {
   time: number;
   key: number;
+  duration?: number;
 }
 
 export interface JudgmentEvent {
@@ -25,6 +27,12 @@ export interface JudgmentEvent {
   type: JudgmentType;
   lane: number;
   timestamp: number;
+}
+
+export interface ActiveHoldData {
+  noteId: string;
+  endTime: number;
+  lastTickTime: number;
 }
 
 export interface GameState {
@@ -46,6 +54,8 @@ export interface GameState {
   missCount: number;
   judgmentEvents: JudgmentEvent[];
   laneActive: boolean[];
+  holdingLanes: boolean[];
+  activeHolds: Record<number, ActiveHoldData>;
   isVideoReady: boolean;
   gameStarted: boolean;
   currentTime: number;
@@ -66,6 +76,10 @@ export interface GameState {
   addActiveNote: (note: Note) => void;
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
   processPlayHit: (laneIndex: number, currentTime: number) => void;
+  processHoldRelease: (laneIndex: number, currentTime: number) => void;
+  startHold: (noteId: string, lane: number, endTime: number, pressTime: number) => void;
+  resolveHold: (judgment: JudgmentType, lane: number) => void;
+  addHoldTick: (lane: number, newLastTickTime: number) => void;
   addRecordedNote: (note: ChartNote) => void;
   clearRecordedNotes: () => void;
   setLaneActive: (lane: number, active: boolean) => void;
@@ -82,6 +96,8 @@ const BASE_SCORE: Record<JudgmentType, number> = {
   great: 150,
   miss: 0,
 };
+
+const EMPTY_HOLDS: Record<number, ActiveHoldData> = {};
 
 export const useGameStore = create<GameState>((set, get) => ({
   mode: "menu",
@@ -102,6 +118,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   missCount: 0,
   judgmentEvents: [],
   laneActive: Array(7).fill(false),
+  holdingLanes: Array(7).fill(false),
+  activeHolds: EMPTY_HOLDS,
   isVideoReady: false,
   gameStarted: false,
   currentTime: 0,
@@ -155,6 +173,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   processPlayHit: (laneIndex, currentTime) => {
     const state = get();
     if (state.mode !== "playing") return;
+    if (state.activeHolds[laneIndex]) return;
 
     const candidates = state.activeNotes
       .filter((n) => n.key - 1 === laneIndex)
@@ -179,8 +198,100 @@ export const useGameStore = create<GameState>((set, get) => ({
       return;
     }
 
-    get().hitNote(note.id, judgment, laneIndex);
+    if ((note.duration ?? 0) > 0) {
+      get().startHold(note.id, laneIndex, note.time + note.duration!, currentTime);
+    } else {
+      get().hitNote(note.id, judgment, laneIndex);
+    }
   },
+
+  processHoldRelease: (laneIndex, currentTime) => {
+    const state = get();
+    const hold = state.activeHolds[laneIndex];
+    if (!hold) return;
+
+    let judgment: JudgmentType;
+    if (currentTime < hold.endTime - MISS_WINDOW) {
+      judgment = "miss";
+    } else {
+      const absDiff = Math.abs(currentTime - hold.endTime);
+      if (absDiff <= PERFECT_WINDOW * 3) judgment = "perfect";
+      else if (absDiff <= GREAT_WINDOW * 3) judgment = "great";
+      else judgment = "great";
+    }
+
+    get().resolveHold(judgment, laneIndex);
+  },
+
+  startHold: (noteId, lane, endTime, pressTime) =>
+    set((state) => {
+      const newHoldingLanes = [...state.holdingLanes];
+      newHoldingLanes[lane] = true;
+      const newLaneActive = [...state.laneActive];
+      newLaneActive[lane] = true;
+      return {
+        activeNotes: state.activeNotes.filter((n) => n.id !== noteId),
+        holdingLanes: newHoldingLanes,
+        laneActive: newLaneActive,
+        activeHolds: {
+          ...state.activeHolds,
+          [lane]: { noteId, endTime, lastTickTime: pressTime },
+        },
+      };
+    }),
+
+  resolveHold: (judgment, lane) =>
+    set((state) => {
+      const base = BASE_SCORE[judgment];
+      const multiplier = judgment !== "miss"
+        ? 1 + Math.min(state.combo, 100) * 0.02
+        : 1;
+      const gained = Math.round(base * multiplier);
+      const newCombo = judgment === "miss" ? 0 : state.combo + 1;
+      const newMaxCombo = Math.max(state.maxCombo, newCombo);
+      const judgmentId = `j-${Date.now()}-${Math.random()}`;
+
+      const newHoldingLanes = [...state.holdingLanes];
+      newHoldingLanes[lane] = false;
+      const newLaneActive = [...state.laneActive];
+      newLaneActive[lane] = false;
+
+      const newActiveHolds = { ...state.activeHolds };
+      delete newActiveHolds[lane];
+
+      return {
+        score: state.score + gained,
+        combo: newCombo,
+        maxCombo: newMaxCombo,
+        perfectCount: judgment === "perfect" ? state.perfectCount + 1 : state.perfectCount,
+        greatCount: judgment === "great" ? state.greatCount + 1 : state.greatCount,
+        missCount: judgment === "miss" ? state.missCount + 1 : state.missCount,
+        activeHolds: newActiveHolds,
+        holdingLanes: newHoldingLanes,
+        laneActive: newLaneActive,
+        judgmentEvents: [
+          ...state.judgmentEvents,
+          { id: judgmentId, type: judgment, lane, timestamp: Date.now() },
+        ],
+      };
+    }),
+
+  addHoldTick: (lane, newLastTickTime) =>
+    set((state) => {
+      if (!state.activeHolds[lane]) return {};
+      const newCombo = state.combo + 1;
+      const newMaxCombo = Math.max(state.maxCombo, newCombo);
+      const newActiveHolds = { ...state.activeHolds };
+      if (newActiveHolds[lane]) {
+        newActiveHolds[lane] = { ...newActiveHolds[lane], lastTickTime: newLastTickTime };
+      }
+      return {
+        score: state.score + 50,
+        combo: newCombo,
+        maxCombo: newMaxCombo,
+        activeHolds: newActiveHolds,
+      };
+    }),
 
   addRecordedNote: (note) =>
     set((state) => ({
@@ -193,6 +304,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   setLaneActive: (lane, active) =>
     set((state) => {
+      if (state.holdingLanes[lane] && !active) return {};
       const newLaneActive = [...state.laneActive];
       newLaneActive[lane] = active;
       return { laneActive: newLaneActive };
@@ -215,6 +327,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       missCount: 0,
       judgmentEvents: [],
       laneActive: Array(7).fill(false),
+      holdingLanes: Array(7).fill(false),
+      activeHolds: {},
       isVideoReady: false,
       gameStarted: false,
       currentTime: 0,
@@ -237,6 +351,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       missCount: 0,
       judgmentEvents: [],
       laneActive: Array(7).fill(false),
+      holdingLanes: Array(7).fill(false),
+      activeHolds: {},
       isVideoReady: false,
       gameStarted: false,
       currentTime: 0,
@@ -257,6 +373,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       missCount: 0,
       judgmentEvents: [],
       laneActive: Array(7).fill(false),
+      holdingLanes: Array(7).fill(false),
+      activeHolds: {},
       isVideoReady: false,
       gameStarted: false,
       currentTime: 0,
@@ -270,5 +388,6 @@ export function spawnNote(chartNote: ChartNote): Note {
     id: `note-${noteIdCounter++}-${chartNote.time}-${chartNote.key}`,
     time: chartNote.time,
     key: chartNote.key,
+    duration: chartNote.duration,
   };
 }

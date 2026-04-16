@@ -16,7 +16,15 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const activeTouches = useRef<Map<number, number>>(new Map());
-  const { activeNotes, currentTime, laneActive, bpm, gameStarted, startOffset } = useGameStore();
+  const {
+    activeNotes,
+    activeHolds,
+    currentTime,
+    laneActive,
+    bpm,
+    gameStarted,
+    startOffset,
+  } = useGameStore();
   const { scrollSpeed } = useConfigStore();
 
   const effectiveNoteFallTime = BASE_NOTE_FALL_TIME / scrollSpeed;
@@ -38,6 +46,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       const x = i * laneW;
       const color = LANE_COLORS[i];
       const isActive = laneActive[i];
+      const isHolding = !!activeHolds[i];
 
       ctx.fillStyle = "rgba(8, 8, 24, 0.45)";
       ctx.fillRect(x, 0, laneW - 1, playH);
@@ -56,12 +65,12 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       const keyX = x + 3;
       const keyW = laneW - 6;
 
-      if (isActive) {
+      if (isActive || isHolding) {
         ctx.shadowColor = color;
-        ctx.shadowBlur = 24;
+        ctx.shadowBlur = isHolding ? 32 : 24;
         const g = ctx.createLinearGradient(keyX, keyY, keyX, keyY + keyH);
         g.addColorStop(0, color + "ee");
-        g.addColorStop(1, color + "55");
+        g.addColorStop(1, color + (isHolding ? "88" : "55"));
         ctx.fillStyle = g;
       } else {
         ctx.shadowBlur = 0;
@@ -72,8 +81,8 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      ctx.strokeStyle = isActive ? color : "rgba(80, 80, 180, 0.45)";
-      ctx.lineWidth = isActive ? 2 : 1;
+      ctx.strokeStyle = (isActive || isHolding) ? color : "rgba(80, 80, 180, 0.45)";
+      ctx.lineWidth = (isActive || isHolding) ? 2 : 1;
       ctx.beginPath();
       ctx.roundRect(keyX, keyY, keyW, keyH, 6);
       ctx.stroke();
@@ -90,7 +99,6 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
 
     if (gameStarted && bpm > 0) {
       const beatInterval = 60 / bpm;
-      const measureInterval = beatInterval * 4;
       const origin = startOffset;
       const beatsBeforeOrigin = Math.floor((currentTime - origin) / beatInterval);
       const firstBeat = origin + beatsBeforeOrigin * beatInterval;
@@ -135,6 +143,79 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       }
     }
 
+    // --- Hold note bodies (not yet being held) ---
+    for (const note of activeNotes) {
+      if ((note.duration ?? 0) <= 0) continue;
+      const laneIndex = note.key - 1;
+      const x = laneIndex * laneW;
+      const color = LANE_COLORS[laneIndex];
+
+      const timeDiff = note.time - currentTime;
+      const progress = 1 - timeDiff / effectiveNoteFallTime;
+      const headY = progress * playH;
+
+      const tailTimeDiff = (note.time + note.duration!) - currentTime;
+      const tailProgress = 1 - tailTimeDiff / effectiveNoteFallTime;
+      const tailY = tailProgress * playH;
+
+      if (headY < 0 || tailY > playH + NOTE_HEIGHT) continue;
+
+      const bodyTop = Math.max(0, tailY);
+      const bodyBottom = Math.min(playH, headY);
+      if (bodyBottom <= bodyTop) continue;
+
+      const bodyG = ctx.createLinearGradient(x, bodyTop, x, bodyBottom);
+      bodyG.addColorStop(0, color + "38");
+      bodyG.addColorStop(1, color + "b0");
+      ctx.fillStyle = bodyG;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.fillRect(x + 7, bodyTop, laneW - 14, bodyBottom - bodyTop);
+
+      if (tailY >= 0 && tailY < playH) {
+        ctx.fillStyle = color + "70";
+        ctx.beginPath();
+        ctx.roundRect(x + 7, tailY, laneW - 14, 5, [3, 3, 0, 0]);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+    }
+
+    // --- Active hold remnants (being held) ---
+    for (const laneStr of Object.keys(activeHolds)) {
+      const lane = parseInt(laneStr);
+      const hold = activeHolds[lane];
+      if (!hold) continue;
+      const x = lane * laneW;
+      const color = LANE_COLORS[lane];
+
+      const tailTimeDiff = hold.endTime - currentTime;
+      const tailProgress = 1 - tailTimeDiff / effectiveNoteFallTime;
+      const tailY = tailProgress * playH;
+
+      const bodyTop = Math.max(0, tailY);
+
+      if (bodyTop < playH) {
+        const holdG = ctx.createLinearGradient(x, bodyTop, x, playH);
+        holdG.addColorStop(0, color + "28");
+        holdG.addColorStop(1, color + "99");
+        ctx.fillStyle = holdG;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 20;
+        ctx.fillRect(x + 7, bodyTop, laneW - 14, playH - bodyTop);
+
+        if (tailY >= 0 && tailY < playH) {
+          ctx.shadowBlur = 28;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.roundRect(x + 7, tailY, laneW - 14, 8, [4, 4, 0, 0]);
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // --- Note heads (tap + hold head) ---
     for (const note of activeNotes) {
       const laneIndex = note.key - 1;
       const x = laneIndex * laneW;
@@ -145,25 +226,50 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       if (noteY < -NOTE_HEIGHT || noteY > H) continue;
 
       const color = LANE_COLORS[laneIndex];
+      const isHold = (note.duration ?? 0) > 0;
+
       ctx.shadowColor = color;
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = isHold ? 28 : 18;
 
       const g = ctx.createLinearGradient(x + 4, noteY, x + 4, noteY + NOTE_HEIGHT);
       g.addColorStop(0, color + "ff");
       g.addColorStop(1, color + "88");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
+      if (isHold) {
+        ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, [4, 4, 0, 0]);
+      } else {
+        ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
+      }
       ctx.fill();
 
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "rgba(255,255,255,0.35)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = isHold ? color : "rgba(255,255,255,0.35)";
+      ctx.lineWidth = isHold ? 2 : 1;
       ctx.beginPath();
-      ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
+      if (isHold) {
+        ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, [4, 4, 0, 0]);
+      } else {
+        ctx.roundRect(x + 4, noteY, laneW - 8, NOTE_HEIGHT, 4);
+      }
       ctx.stroke();
+
+      if (isHold) {
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        const midY = noteY + NOTE_HEIGHT / 2 - 1.5;
+        ctx.fillRect(x + 8, midY, laneW - 16, 3);
+      }
     }
-  }, [activeNotes, currentTime, laneActive, bpm, gameStarted, startOffset, effectiveNoteFallTime]);
+  }, [
+    activeNotes,
+    activeHolds,
+    currentTime,
+    laneActive,
+    bpm,
+    gameStarted,
+    startOffset,
+    effectiveNoteFallTime,
+  ]);
 
   useEffect(() => {
     draw();

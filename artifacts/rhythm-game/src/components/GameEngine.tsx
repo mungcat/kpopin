@@ -12,6 +12,11 @@ interface GameEngineProps {
   playerRef: React.MutableRefObject<YouTubePlayer | null>;
 }
 
+interface EditorPress {
+  wallStart: number;
+  videoTime: number;
+}
+
 export default function GameEngine({ playerRef }: GameEngineProps) {
   const {
     mode,
@@ -24,6 +29,10 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     setLaneActive,
     addRecordedNote,
     processPlayHit,
+    processHoldRelease,
+    startHold,
+    resolveHold,
+    addHoldTick,
     setMode,
     videoId,
   } = useGameStore();
@@ -37,6 +46,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
   const lastMissCheckRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
   const startTimeRef = useRef<number | null>(null);
+  const editorPressRef = useRef<Map<number, EditorPress>>(new Map());
+  const autoHoldEndRef = useRef<Map<string, { lane: number; endTime: number }>>(new Map());
 
   const getCurrentTime = useCallback(async (): Promise<number> => {
     if (playerRef.current) {
@@ -77,13 +88,65 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         if (autoPlayHitRef.current.has(note.id)) continue;
         if (currentTime >= note.time) {
           autoPlayHitRef.current.add(note.id);
-          hitNote(note.id, "perfect", note.key - 1);
-          setLaneActive(note.key - 1, true);
-          setTimeout(() => setLaneActive(note.key - 1, false), 80);
+          if ((note.duration ?? 0) > 0) {
+            const endTime = note.time + note.duration!;
+            startHold(note.id, note.key - 1, endTime, currentTime);
+            autoHoldEndRef.current.set(note.id, { lane: note.key - 1, endTime });
+          } else {
+            hitNote(note.id, "perfect", note.key - 1);
+            setLaneActive(note.key - 1, true);
+            setTimeout(() => setLaneActive(note.key - 1, false), 80);
+          }
         }
       }
     },
-    [autoPlay, hitNote, setLaneActive]
+    [autoPlay, hitNote, startHold, setLaneActive]
+  );
+
+  const autoPlayResolveHolds = useCallback(
+    (currentTime: number) => {
+      if (!autoPlay) return;
+      for (const [noteId, { lane, endTime }] of autoHoldEndRef.current.entries()) {
+        const state = useGameStore.getState();
+        if (!state.activeHolds[lane]) {
+          autoHoldEndRef.current.delete(noteId);
+          continue;
+        }
+        if (currentTime >= endTime) {
+          resolveHold("perfect", lane);
+          autoHoldEndRef.current.delete(noteId);
+        }
+      }
+    },
+    [autoPlay, resolveHold]
+  );
+
+  const processActiveHolds = useCallback(
+    (currentTime: number) => {
+      if (autoPlay) return;
+      const state = useGameStore.getState();
+      const bpm = state.bpm;
+      const beatInterval = 60 / Math.max(1, bpm);
+      const tickInterval = beatInterval / 8;
+      const holdsSnapshot = { ...state.activeHolds };
+
+      for (const laneStr of Object.keys(holdsSnapshot)) {
+        const lane = parseInt(laneStr);
+        const hold = holdsSnapshot[lane];
+        if (!hold) continue;
+
+        if (currentTime > hold.endTime + MISS_WINDOW) {
+          resolveHold("miss", lane);
+          continue;
+        }
+
+        if (currentTime - hold.lastTickTime >= tickInterval) {
+          const newTickTime = hold.lastTickTime + tickInterval;
+          addHoldTick(lane, newTickTime);
+        }
+      }
+    },
+    [autoPlay, resolveHold, addHoldTick]
   );
 
   const checkMissedNotes = useCallback(
@@ -106,7 +169,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     if (state.mode !== "playing") return;
     const total = state.chart.length;
     const processed = state.perfectCount + state.greatCount + state.missCount;
-    if (total > 0 && processed >= total) {
+    const holdsPending = Object.keys(state.activeHolds).length > 0;
+    if (total > 0 && processed >= total && !holdsPending) {
       setTimeout(() => {
         if (useGameStore.getState().mode === "playing") setMode("result");
       }, 2500);
@@ -119,10 +183,21 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     setCurrentTime(currentTime);
     spawnNotes(currentTime);
     autoPlayHit(currentTime);
+    autoPlayResolveHolds(currentTime);
+    processActiveHolds(currentTime);
     checkMissedNotes(currentTime);
     checkGameEnd();
     animFrameRef.current = requestAnimationFrame(gameLoop);
-  }, [getCurrentTime, setCurrentTime, spawnNotes, autoPlayHit, checkMissedNotes, checkGameEnd]);
+  }, [
+    getCurrentTime,
+    setCurrentTime,
+    spawnNotes,
+    autoPlayHit,
+    autoPlayResolveHolds,
+    processActiveHolds,
+    checkMissedNotes,
+    checkGameEnd,
+  ]);
 
   const editorLoop = useCallback(async () => {
     if (useGameStore.getState().mode !== "editor") return;
@@ -135,6 +210,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     cancelAnimationFrame(animFrameRef.current);
     spawnedNoteIds.current.clear();
     autoPlayHitRef.current.clear();
+    autoHoldEndRef.current.clear();
+    editorPressRef.current.clear();
     lastMissCheckRef.current = 0;
     lastTimeRef.current = 0;
 
@@ -157,27 +234,60 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       if (laneIndex === -1) return;
       e.preventDefault();
 
-      setLaneActive(laneIndex, true);
-
       if (mode === "editor") {
-        const currentTime = await getCurrentTime();
-        addRecordedNote({ time: parseFloat(currentTime.toFixed(3)), key: laneIndex + 1 });
-        setTimeout(() => setLaneActive(laneIndex, false), 120);
+        if (editorPressRef.current.has(laneIndex)) return;
+        const wallStart = performance.now();
+        setLaneActive(laneIndex, true);
+        const rawTime = await getCurrentTime();
+        editorPressRef.current.set(laneIndex, {
+          wallStart,
+          videoTime: parseFloat(rawTime.toFixed(3)),
+        });
         return;
       }
 
       if (mode !== "playing") return;
       if (!useGameStore.getState().gameStarted) return;
 
+      setLaneActive(laneIndex, true);
       const rawTime = await getCurrentTime();
       const adjustedTime = rawTime + globalOffset / 1000;
       processPlayHit(laneIndex, adjustedTime);
     };
 
-    const handleKeyUp = (e: KeyboardEvent) => {
+    const handleKeyUp = async (e: KeyboardEvent) => {
       const laneIndex = LANE_KEY_CODES.indexOf(e.code);
       if (laneIndex === -1) return;
-      setLaneActive(laneIndex, false);
+
+      if (mode === "editor") {
+        const press = editorPressRef.current.get(laneIndex);
+        editorPressRef.current.delete(laneIndex);
+        setLaneActive(laneIndex, false);
+        if (press) {
+          const holdDuration = Math.max(0, (performance.now() - press.wallStart) / 1000 - 0.02);
+          if (holdDuration >= 0.1) {
+            addRecordedNote({
+              time: press.videoTime,
+              key: laneIndex + 1,
+              duration: parseFloat(holdDuration.toFixed(3)),
+            });
+          } else {
+            addRecordedNote({ time: press.videoTime, key: laneIndex + 1 });
+          }
+        }
+        return;
+      }
+
+      if (mode !== "playing") return;
+
+      const state = useGameStore.getState();
+      if (state.activeHolds[laneIndex]) {
+        const rawTime = await getCurrentTime();
+        const adjustedTime = rawTime + globalOffset / 1000;
+        processHoldRelease(laneIndex, adjustedTime);
+      } else {
+        setLaneActive(laneIndex, false);
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -186,7 +296,15 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [mode, processPlayHit, setLaneActive, addRecordedNote, getCurrentTime, globalOffset]);
+  }, [
+    mode,
+    processPlayHit,
+    processHoldRelease,
+    setLaneActive,
+    addRecordedNote,
+    getCurrentTime,
+    globalOffset,
+  ]);
 
   return null;
 }

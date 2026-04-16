@@ -67,6 +67,7 @@ export default function EditorPage() {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastTimeRef = useRef(0);
+  const touchPressRef = useRef<Map<number, { wallStart: number; videoTime: number }>>(new Map());
 
   const [showSettings, setShowSettings] = useState(false);
   const [showJson, setShowJson] = useState(false);
@@ -156,12 +157,34 @@ export default function EditorPage() {
     setTimeout(() => setSyncFlash(false), 1000);
   }, [getCurrentTime, setStartOffset]);
 
-  const handleLaneTap = useCallback(async (laneIndex: number) => {
+  const handleLanePress = useCallback(async (laneIndex: number) => {
+    if (!gameStarted) return;
+    if (touchPressRef.current.has(laneIndex)) return;
+    const wallStart = performance.now();
     setLaneActive(laneIndex, true);
     const t = await getCurrentTime();
-    addRecordedNote({ time: parseFloat(t.toFixed(3)), key: laneIndex + 1 });
-    setTimeout(() => setLaneActive(laneIndex, false), 120);
-  }, [setLaneActive, addRecordedNote, getCurrentTime]);
+    touchPressRef.current.set(laneIndex, {
+      wallStart,
+      videoTime: parseFloat(t.toFixed(3)),
+    });
+  }, [gameStarted, setLaneActive, getCurrentTime]);
+
+  const handleLaneRelease = useCallback((laneIndex: number) => {
+    const press = touchPressRef.current.get(laneIndex);
+    touchPressRef.current.delete(laneIndex);
+    setLaneActive(laneIndex, false);
+    if (!press || !gameStarted) return;
+    const holdDuration = Math.max(0, (performance.now() - press.wallStart) / 1000 - 0.02);
+    if (holdDuration >= 0.1) {
+      addRecordedNote({
+        time: press.videoTime,
+        key: laneIndex + 1,
+        duration: parseFloat(holdDuration.toFixed(3)),
+      });
+    } else {
+      addRecordedNote({ time: press.videoTime, key: laneIndex + 1 });
+    }
+  }, [gameStarted, setLaneActive, addRecordedNote]);
 
   const handleClear = useCallback(() => {
     if (confirm("모든 노트를 삭제할까요?")) {
@@ -571,7 +594,9 @@ export default function EditorPage() {
                     boxShadow: active ? `0 0 16px ${color}44` : "none",
                     touchAction: "manipulation",
                   }}
-                  onPointerDown={(e) => { e.preventDefault(); handleLaneTap(i); }}
+                  onPointerDown={(e) => { e.preventDefault(); handleLanePress(i); }}
+                  onPointerUp={(e) => { e.preventDefault(); handleLaneRelease(i); }}
+                  onPointerCancel={(e) => { e.preventDefault(); handleLaneRelease(i); }}
                 >
                   {key}
                 </button>
@@ -587,7 +612,7 @@ export default function EditorPage() {
         {gameStarted && (
           <div className="absolute top-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-red-600/20 border border-red-500/35 text-red-300 px-4 py-1.5 rounded-full text-xs font-bold pointer-events-none">
             <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-            녹음 중 — 탭 또는 키보드로 노트 입력
+            녹음 중 — 짧게 탭 = 일반 노트 · 길게 누르기 = 롱노트
           </div>
         )}
       </div>

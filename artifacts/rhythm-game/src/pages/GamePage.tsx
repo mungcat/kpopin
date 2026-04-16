@@ -28,6 +28,7 @@ export default function GamePage() {
     setMode,
     resetGame,
     processPlayHit,
+    processHoldRelease,
     setLaneActive,
     bpm,
   } = useGameStore();
@@ -100,9 +101,16 @@ export default function GamePage() {
     processPlayHit(laneIndex, adjustedTime);
   }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, getCurrentTimeSync, globalOffset]);
 
-  const handleLaneTouchEnd = useCallback((laneIndex: number) => {
-    setLaneActive(laneIndex, false);
-  }, [setLaneActive]);
+  const handleLaneTouchEnd = useCallback(async (laneIndex: number) => {
+    const state = useGameStore.getState();
+    if (state.activeHolds[laneIndex]) {
+      const rawTime = await getCurrentTimeSync();
+      const adjustedTime = rawTime + globalOffset / 1000;
+      processHoldRelease(laneIndex, adjustedTime);
+    } else {
+      setLaneActive(laneIndex, false);
+    }
+  }, [processHoldRelease, setLaneActive, getCurrentTimeSync, globalOffset]);
 
   const comboColor = combo >= 100
     ? "#ff00ff"
