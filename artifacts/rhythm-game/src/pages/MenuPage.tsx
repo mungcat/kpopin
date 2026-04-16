@@ -171,7 +171,7 @@ interface CommunityChart {
   weeklyLikes: Record<string, number>;
 }
 
-const API = "/bms-api";
+const API = "/api";
 
 function getWeekKey(): string {
   const now = new Date();

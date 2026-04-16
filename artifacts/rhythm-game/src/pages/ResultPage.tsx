@@ -3,7 +3,7 @@ import { useGameStore } from "../store/gameStore";
 import { Trophy, RotateCcw, Home, ThumbsUp, Share2, Check } from "lucide-react";
 import { saveHighScore, loadHighScore, getSongId } from "../utils/storage";
 
-const API = "/bms-api";
+const API = "/api";
 const LIKED_KEY = "keybeat_liked_charts";
 
 function getLikedCharts(): Set<string> {
@@ -99,7 +99,7 @@ export default function ResultPage() {
     const text = `🎶 ${title}\n정확도 ${accuracy.toFixed(1)}% · ${rank.label}랭크 달성!\nBMS.tube에서 도전해보세요!`;
     const gameUrl = `${window.location.origin}/?v=${videoId}`;
     const sharePageUrl = videoId
-      ? `${window.location.origin}/bms-api/share?v=${encodeURIComponent(videoId)}&t=${encodeURIComponent(title)}&back=${encodeURIComponent(gameUrl)}`
+      ? `${window.location.origin}/api/share?v=${encodeURIComponent(videoId)}&t=${encodeURIComponent(title)}&back=${encodeURIComponent(gameUrl)}`
       : gameUrl;
 
     if (navigator.share) {
