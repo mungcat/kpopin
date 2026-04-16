@@ -313,6 +313,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       e.preventDefault();
       const lane = getLaneFromX(e.clientX);
       if (lane < 0) return;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
       activeTouches.current.set(e.pointerId, lane);
       onLaneTouchStart?.(lane);
     },

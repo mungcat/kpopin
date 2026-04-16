@@ -50,6 +50,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
   const startTimeRef = useRef<number | null>(null);
   const editorPressRef = useRef<Map<number, EditorPress>>(new Map());
   const autoHoldEndRef = useRef<Map<string, { lane: number; endTime: number }>>(new Map());
+  const gameEndScheduledRef = useRef<boolean>(false);
 
   const getCurrentTime = useCallback(async (): Promise<number> => {
     if (playerRef.current) {
@@ -173,9 +174,12 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     const processed = state.perfectCount + state.greatCount + state.missCount;
     const holdsPending = Object.keys(state.activeHolds).length > 0;
     if (total > 0 && processed >= total && !holdsPending) {
-      setTimeout(() => {
-        if (useGameStore.getState().mode === "playing") setMode("result");
-      }, 2500);
+      if (!gameEndScheduledRef.current) {
+        gameEndScheduledRef.current = true;
+        setTimeout(() => {
+          if (useGameStore.getState().mode === "playing") setMode("result");
+        }, 1000);
+      }
     }
   }, [setMode]);
 
@@ -216,6 +220,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     editorPressRef.current.clear();
     lastMissCheckRef.current = 0;
     lastTimeRef.current = 0;
+    gameEndScheduledRef.current = false;
 
     if (mode === "playing" && isVideoReady && gameStarted) {
       if (!videoId) {

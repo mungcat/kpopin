@@ -1,7 +1,26 @@
 import { useEffect, useState } from "react";
 import { useGameStore } from "../store/gameStore";
-import { Trophy, RotateCcw, Home } from "lucide-react";
+import { Trophy, RotateCcw, Home, ThumbsUp } from "lucide-react";
 import { saveHighScore, loadHighScore, getSongId } from "../utils/storage";
+
+const API = "/bms-api";
+const LIKED_KEY = "keybeat_liked_charts";
+
+function getLikedCharts(): Set<string> {
+  try {
+    const raw = localStorage.getItem(LIKED_KEY);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {}
+  return new Set();
+}
+
+function saveLikedChart(id: string) {
+  try {
+    const set = getLikedCharts();
+    set.add(id);
+    localStorage.setItem(LIKED_KEY, JSON.stringify([...set]));
+  } catch {}
+}
 
 export default function ResultPage() {
   const {
@@ -17,10 +36,14 @@ export default function ResultPage() {
     resetGame,
     setVideoId,
     videoTitle,
+    communityChartId,
   } = useGameStore();
 
   const [prevHighScore, setPrevHighScore] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [liking, setLiking] = useState(false);
+  const [likeCount, setLikeCount] = useState<number | null>(null);
 
   const songId = getSongId(videoId);
   const totalNotes = chart.length;
@@ -47,6 +70,28 @@ export default function ResultPage() {
       saveHighScore(songId, score);
     }
   }, [songId, score]);
+
+  useEffect(() => {
+    if (communityChartId) {
+      const alreadyLiked = getLikedCharts().has(communityChartId);
+      setLiked(alreadyLiked);
+    }
+  }, [communityChartId]);
+
+  const handleLike = async () => {
+    if (!communityChartId || liked || liking) return;
+    setLiking(true);
+    try {
+      const res = await fetch(`${API}/charts/${communityChartId}/like`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        saveLikedChart(communityChartId);
+        setLiked(true);
+        setLikeCount(data.weeklyLikes ?? null);
+      }
+    } catch {}
+    setLiking(false);
+  };
 
   const handleRetry = () => {
     retryFromResult();
@@ -153,23 +198,50 @@ export default function ResultPage() {
           </div>
         </div>
 
-        <div className="flex gap-3 w-full">
-          <button
-            onClick={handleRetry}
-            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-bold py-3 rounded-2xl"
-            style={{ touchAction: "manipulation" }}
-          >
-            <RotateCcw className="w-4 h-4" />
-            다시 하기
-          </button>
-          <button
-            onClick={handleMenu}
-            className="flex-1 flex items-center justify-center gap-2 bg-white/5 border border-white/10 text-white/60 font-bold py-3 rounded-2xl"
-            style={{ touchAction: "manipulation" }}
-          >
-            <Home className="w-4 h-4" />
-            메뉴
-          </button>
+        <div className="flex flex-col gap-2 w-full">
+          {communityChartId && (
+            <button
+              onClick={handleLike}
+              disabled={liked || liking}
+              className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-2xl transition-all"
+              style={{
+                touchAction: "manipulation",
+                background: liked
+                  ? "rgba(168,85,247,0.18)"
+                  : liking
+                  ? "rgba(168,85,247,0.12)"
+                  : "linear-gradient(90deg, rgba(168,85,247,0.35), rgba(0,245,255,0.25))",
+                border: liked ? "1px solid rgba(168,85,247,0.5)" : "1px solid rgba(168,85,247,0.3)",
+                color: liked ? "#c084fc" : liking ? "#a78bfa" : "#e9d5ff",
+              }}
+            >
+              <ThumbsUp className="w-4 h-4" />
+              {liked
+                ? `추천 완료${likeCount !== null ? ` (이번 주 ${likeCount}명)` : ""}`
+                : liking
+                ? "추천 중..."
+                : "채보 추천하기"}
+            </button>
+          )}
+
+          <div className="flex gap-2 w-full">
+            <button
+              onClick={handleRetry}
+              className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-violet-600 text-white font-bold py-3 rounded-2xl"
+              style={{ touchAction: "manipulation" }}
+            >
+              <RotateCcw className="w-4 h-4" />
+              다시하기
+            </button>
+            <button
+              onClick={handleMenu}
+              className="flex-1 flex items-center justify-center gap-2 bg-white/5 border border-white/10 text-white/60 font-bold py-3 rounded-2xl"
+              style={{ touchAction: "manipulation" }}
+            >
+              <Home className="w-4 h-4" />
+              종료
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -10,6 +10,8 @@ import {
   Loader2,
   HandMetal,
   FileJson,
+  ThumbsUp,
+  Trophy,
 } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
@@ -153,6 +155,32 @@ function SongCard({
   );
 }
 
+interface CommunityChart {
+  id: string;
+  title: string;
+  artist: string;
+  bpm: number;
+  videoId: string | null;
+  noteCount: number;
+  keyMode: 5 | 7;
+  shareUrl: string;
+  publishedAt: number;
+  likes: number;
+  weeklyLikes: Record<string, number>;
+}
+
+const API = "/bms-api";
+
+function getWeekKey(): string {
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const sunday = new Date(now);
+  sunday.setDate(now.getDate() - dayOfWeek);
+  sunday.setHours(0, 0, 0, 0);
+  const weekNum = Math.floor(sunday.getTime() / (7 * 24 * 60 * 60 * 1000));
+  return `W${weekNum}`;
+}
+
 export default function MenuPage() {
   const {
     youtubeUrl,
@@ -165,6 +193,8 @@ export default function MenuPage() {
     setChart,
     setSelectedSongId,
     setStartOffset,
+    setCommunityChartId,
+    setKeyMode,
     bpm,
   } = useGameStore();
 
@@ -179,6 +209,8 @@ export default function MenuPage() {
   const [urlFocused, setUrlFocused] = useState(false);
   const [libraryEntries, setLibraryEntries] = useState<LibraryEntry[]>([]);
   const [clipboardPasted, setClipboardPasted] = useState(false);
+  const [communityTopCharts, setCommunityTopCharts] = useState<CommunityChart[]>([]);
+  const [loadingTop, setLoadingTop] = useState(false);
   const fetchRef = useRef(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
 
@@ -220,6 +252,13 @@ export default function MenuPage() {
     }
     setHighScores(hs);
     setLibraryEntries(loadAllFromLibrary());
+
+    setLoadingTop(true);
+    fetch(`${API}/charts/top`)
+      .then((r) => r.json())
+      .then((data: CommunityChart[]) => setCommunityTopCharts(data))
+      .catch(() => {})
+      .finally(() => setLoadingTop(false));
   }, []);
 
   const fetchVideoTitle = async (videoId: string): Promise<string | null> => {
@@ -313,6 +352,36 @@ export default function MenuPage() {
       startFromJsonUrl(urlInput.trim(), mode);
     } else {
       startGame(mode);
+    }
+  };
+
+  const startFromCommunityChart = async (chart: CommunityChart) => {
+    if (fetchRef.current) return;
+    fetchRef.current = true;
+    setFetchingTitle(true);
+    setError("");
+    try {
+      const loaded = await fetchChartFromUrl(chart.shareUrl);
+      if (!loaded) {
+        setError("커뮤니티 채보를 불러올 수 없습니다.");
+        return;
+      }
+      resetGame();
+      if (loaded.videoId) setVideoId(loaded.videoId);
+      else setVideoId(null);
+      setVideoTitle(loaded.title || chart.title);
+      setBpm(loaded.bpm || chart.bpm);
+      setStartOffset(loaded.startOffset || 0);
+      setKeyMode(chart.keyMode === 5 ? 5 : 7);
+      setChart(loaded.notes);
+      setSelectedSongId(null);
+      setCommunityChartId(chart.id);
+      setMode("playing");
+    } catch {
+      setError("채보를 불러오는 중 오류가 발생했습니다.");
+    } finally {
+      setFetchingTitle(false);
+      fetchRef.current = false;
     }
   };
 
@@ -560,6 +629,87 @@ export default function MenuPage() {
                 />
               ))}
             </div>
+          </section>
+        )}
+
+        {(loadingTop || communityTopCharts.length > 0) && (
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-3.5 h-3.5 text-yellow-400" />
+                <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">이주의 인기 채보</h2>
+                <span
+                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{ background: "rgba(250,188,36,0.15)", color: "#fbbf24", border: "1px solid rgba(250,188,36,0.35)" }}
+                >
+                  WEEKLY
+                </span>
+              </div>
+              {!loadingTop && (
+                <span className="text-white/20 text-[10px]">TOP {communityTopCharts.length}</span>
+              )}
+            </div>
+
+            {loadingTop ? (
+              <div className="flex items-center gap-2 text-white/30 text-xs py-4">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                불러오는 중...
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {communityTopCharts.map((chart, idx) => {
+                  const weekKey = getWeekKey();
+                  const weekLikes = chart.weeklyLikes?.[weekKey] ?? 0;
+                  const medals = ["🥇", "🥈", "🥉"];
+                  return (
+                    <div
+                      key={chart.id}
+                      className="relative rounded-2xl overflow-hidden cursor-pointer border border-white/8 hover:border-yellow-400/30 transition-all duration-200 group"
+                      style={{ background: "#0a0a1e", aspectRatio: "16/9" }}
+                      onClick={() => startFromCommunityChart(chart)}
+                    >
+                      {chart.videoId ? (
+                        <img
+                          src={`https://img.youtube.com/vi/${chart.videoId}/maxresdefault.jpg`}
+                          alt={chart.title}
+                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = `https://img.youtube.com/vi/${chart.videoId}/hqdefault.jpg`;
+                          }}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Music className="w-10 h-10 text-white/10" />
+                        </div>
+                      )}
+                      <div
+                        className="absolute inset-0"
+                        style={{ background: "linear-gradient(to top, rgba(5,5,16,0.97) 0%, rgba(5,5,16,0.55) 50%, rgba(5,5,16,0.1) 100%)" }}
+                      />
+                      <div className="absolute top-2.5 left-2.5 text-base leading-none">{medals[idx] || ""}</div>
+                      <div className="absolute bottom-0 left-0 right-0 p-2.5">
+                        <p className="text-white text-xs font-bold leading-snug truncate">{chart.title}</p>
+                        <p className="text-white/40 text-[10px] truncate">{chart.artist}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span
+                            className="text-[9px] font-bold px-1 py-0.5 rounded"
+                            style={{ background: "rgba(0,245,255,0.15)", color: "#00f5ff" }}
+                          >
+                            {chart.keyMode}K
+                          </span>
+                          <span className="text-white/30 text-[10px]">BPM {chart.bpm}</span>
+                          <div className="ml-auto flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
+                            <ThumbsUp className="w-2.5 h-2.5" />
+                            {weekLikes}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
 

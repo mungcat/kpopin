@@ -60,6 +60,7 @@ export interface GameState {
   gameStarted: boolean;
   currentTime: number;
   selectedSongId: string | null;
+  communityChartId: string | null;
 
   setYoutubeUrl: (url: string) => void;
   setVideoId: (id: string | null) => void;
@@ -73,6 +74,7 @@ export interface GameState {
   setGameStarted: (started: boolean) => void;
   setCurrentTime: (time: number) => void;
   setSelectedSongId: (id: string | null) => void;
+  setCommunityChartId: (id: string | null) => void;
   addActiveNote: (note: Note) => void;
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
   processPlayHit: (laneIndex: number, currentTime: number) => void;
@@ -125,6 +127,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   gameStarted: false,
   currentTime: 0,
   selectedSongId: null,
+  communityChartId: null,
 
   setYoutubeUrl: (url) => set({ youtubeUrl: url }),
   setVideoId: (id) => set({ videoId: id }),
@@ -138,6 +141,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setGameStarted: (started) => set({ gameStarted: started }),
   setCurrentTime: (time) => set({ currentTime: time }),
   setSelectedSongId: (id) => set({ selectedSongId: id }),
+  setCommunityChartId: (id) => set({ communityChartId: id }),
 
   addActiveNote: (note) =>
     set((state) => ({ activeNotes: [...state.activeNotes, note] })),
@@ -366,6 +370,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       videoId: null,
       videoTitle: null,
       selectedSongId: null,
+      communityChartId: null,
       startOffset: 0,
       bpm: 120,
     }),

@@ -20,8 +20,8 @@ function isMilestone(n: number) {
 }
 
 export default function JudgmentDisplay() {
-  const { judgmentEvents, combo, removeJudgmentEvent } = useGameStore();
-  const latestJudgment = judgmentEvents[judgmentEvents.length - 1];
+  const { judgmentEvents, combo, removeJudgmentEvent, gameStarted } = useGameStore();
+  const latestJudgment = gameStarted ? judgmentEvents[judgmentEvents.length - 1] : undefined;
 
   const prevComboRef = useRef(combo);
   const comboAnimRef = useRef<HTMLDivElement>(null);
@@ -75,7 +75,7 @@ export default function JudgmentDisplay() {
 
   return (
     <div className="absolute inset-0 pointer-events-none z-20 flex flex-col items-center justify-center gap-2">
-      {isMilestone(combo) && combo > 0 && (
+      {gameStarted && isMilestone(combo) && combo > 0 && (
         <div
           ref={milestoneRef}
           className="milestone-banner"
@@ -85,7 +85,7 @@ export default function JudgmentDisplay() {
         </div>
       )}
 
-      {combo >= 4 && (
+      {gameStarted && combo >= 4 && (
         <div
           ref={comboAnimRef}
           className="combo-display"
