@@ -5,33 +5,31 @@ export interface ChartData {
   startOffset: number;
   bpm: number;
   notes: ChartNote[];
+  keyMode?: 5 | 7;
 }
 
-export function chartToJson(notes: ChartNote[], startOffset = 0, bpm = 120): string {
-  const data: ChartData = { version: 2, startOffset, bpm, notes };
+export function chartToJson(notes: ChartNote[], startOffset = 0, bpm = 120, keyMode: 5 | 7 = 7): string {
+  const data: ChartData = { version: 2, startOffset, bpm, notes, keyMode };
   return JSON.stringify(data, null, 2);
 }
 
-export function parseChartData(json: string): { notes: ChartNote[]; startOffset: number; bpm: number } {
+export function parseChartData(json: string): { notes: ChartNote[]; startOffset: number; bpm: number; keyMode: 5 | 7 } {
   try {
     const parsed = JSON.parse(json);
     if (Array.isArray(parsed)) {
-      return {
-        notes: parsed.filter(isValidNote),
-        startOffset: 0,
-        bpm: 120,
-      };
+      return { notes: parsed.filter(isValidNote), startOffset: 0, bpm: 120, keyMode: 7 };
     }
     if (parsed && typeof parsed === "object" && Array.isArray(parsed.notes)) {
       return {
         notes: parsed.notes.filter(isValidNote),
         startOffset: typeof parsed.startOffset === "number" ? parsed.startOffset : 0,
         bpm: typeof parsed.bpm === "number" ? parsed.bpm : 120,
+        keyMode: parsed.keyMode === 5 ? 5 : 7,
       };
     }
-    return { notes: [], startOffset: 0, bpm: 120 };
+    return { notes: [], startOffset: 0, bpm: 120, keyMode: 7 };
   } catch {
-    return { notes: [], startOffset: 0, bpm: 120 };
+    return { notes: [], startOffset: 0, bpm: 120, keyMode: 7 };
   }
 }
 
@@ -50,12 +48,13 @@ function isValidNote(n: unknown): n is ChartNote {
   );
 }
 
-export function generateDummyChart(durationSeconds: number = 120): ChartNote[] {
+export function generateDummyChart(durationSeconds = 120, keyMode: 5 | 7 = 7): ChartNote[] {
   const notes: ChartNote[] = [];
   const BPM = 128;
   const beatInterval = 60 / BPM;
+  const K = keyMode;
 
-  const patterns = [
+  const patterns7 = [
     [1, 2, 3, 4, 5, 6, 7],
     [1, 3, 5, 7, 2, 4, 6],
     [4, 3, 2, 1, 5, 6, 7],
@@ -65,6 +64,17 @@ export function generateDummyChart(durationSeconds: number = 120): ChartNote[] {
     [3, 3, 5, 5, 7, 7, 4, 4],
     [1, 5, 2, 6, 3, 7, 4],
   ];
+  const patterns5 = [
+    [1, 2, 3, 4, 5],
+    [1, 3, 5, 3, 1],
+    [5, 4, 3, 2, 1],
+    [1, 3, 5, 3, 2, 4],
+    [2, 4, 2, 4, 3],
+    [1, 2, 3, 4, 5, 4, 3, 2],
+    [3, 3, 5, 5, 1, 1, 3],
+    [1, 4, 2, 5, 3],
+  ];
+  const patterns = K === 5 ? patterns5 : patterns7;
 
   let time = 2.0;
   let patternIdx = 0;
@@ -73,13 +83,12 @@ export function generateDummyChart(durationSeconds: number = 120): ChartNote[] {
   while (time < durationSeconds - 2) {
     const pattern = patterns[patternIdx % patterns.length];
     const key = pattern[noteInPattern % pattern.length];
-
     notes.push({ time: parseFloat(time.toFixed(3)), key });
 
     const addDouble = Math.random() < 0.12;
     if (addDouble) {
-      let doubleKey = ((key + 3) % 7) + 1;
-      if (doubleKey === key) doubleKey = ((key + 2) % 7) + 1;
+      let doubleKey = ((key + 2) % K) + 1;
+      if (doubleKey === key) doubleKey = ((key + 1) % K) + 1;
       notes.push({ time: parseFloat(time.toFixed(3)), key: doubleKey });
     }
 
@@ -98,35 +107,24 @@ export function generateDummyChart(durationSeconds: number = 120): ChartNote[] {
 }
 
 export const LANE_KEYS = ["S", "D", "F", "SP", "J", "K", "L"];
-export const LANE_KEY_CODES = [
-  "KeyS",
-  "KeyD",
-  "KeyF",
-  "Space",
-  "KeyJ",
-  "KeyK",
-  "KeyL",
-];
+export const LANE_KEY_CODES = ["KeyS", "KeyD", "KeyF", "Space", "KeyJ", "KeyK", "KeyL"];
+export const LANE_COLORS = ["#00f5ff", "#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7", "#00f5ff"];
+export const LANE_COLORS_DIM = ["#00f5ff44", "#a855f744", "#00f5ff44", "#ffffff44", "#00f5ff44", "#a855f744", "#00f5ff44"];
 
-export const LANE_COLORS = [
-  "#00f5ff",
-  "#a855f7",
-  "#00f5ff",
-  "#ffffff",
-  "#00f5ff",
-  "#a855f7",
-  "#00f5ff",
-];
+export const LANE_KEYS_5K = ["D", "F", "SP", "J", "K"];
+export const LANE_KEY_CODES_5K = ["KeyD", "KeyF", "Space", "KeyJ", "KeyK"];
+export const LANE_COLORS_5K = ["#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7"];
+export const LANE_COLORS_DIM_5K = ["#a855f744", "#00f5ff44", "#ffffff44", "#00f5ff44", "#a855f744"];
 
-export const LANE_COLORS_DIM = [
-  "#00f5ff44",
-  "#a855f744",
-  "#00f5ff44",
-  "#ffffff44",
-  "#00f5ff44",
-  "#a855f744",
-  "#00f5ff44",
-];
+export function getLaneKeys(keyMode: 5 | 7) {
+  return keyMode === 5 ? LANE_KEYS_5K : LANE_KEYS;
+}
+export function getLaneKeyCodes(keyMode: 5 | 7) {
+  return keyMode === 5 ? LANE_KEY_CODES_5K : LANE_KEY_CODES;
+}
+export function getLaneColors(keyMode: 5 | 7) {
+  return keyMode === 5 ? LANE_COLORS_5K : LANE_COLORS;
+}
 
 export const BASE_NOTE_FALL_TIME = 1.8;
 export const NOTE_FALL_TIME = 1.8;

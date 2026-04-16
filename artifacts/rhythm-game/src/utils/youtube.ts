@@ -5,6 +5,8 @@ export function extractVideoId(url: string): string | null {
       /(?:youtu\.be\/)([^&\n?#]+)/,
       /(?:youtube\.com\/embed\/)([^&\n?#]+)/,
       /(?:youtube\.com\/v\/)([^&\n?#]+)/,
+      /(?:youtube\.com\/shorts\/)([^&\n?#]+)/,
+      /(?:youtube\.com\/live\/)([^&\n?#]+)/,
     ];
 
     for (const pattern of patterns) {
@@ -21,4 +23,16 @@ export function extractVideoId(url: string): string | null {
     return null;
   }
   return null;
+}
+
+export function isValidPlayableUrl(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (extractVideoId(trimmed)) return true;
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
 }

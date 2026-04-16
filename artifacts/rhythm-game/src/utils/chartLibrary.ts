@@ -7,6 +7,7 @@ export interface LibraryEntry {
   artist: string;
   bpm: number;
   startOffset: number;
+  keyMode: 5 | 7;
   notes: ChartNote[];
   noteCount: number;
   savedAt: number;
@@ -98,6 +99,7 @@ export interface ParsedShareChart {
   artist: string;
   bpm: number;
   startOffset: number;
+  keyMode: 5 | 7;
   notes: ChartNote[];
 }
 
@@ -109,6 +111,7 @@ export function generateShareParam(entry: LibraryEntry): string {
     artist: entry.artist,
     bpm: entry.bpm,
     offset: entry.startOffset,
+    km: entry.keyMode ?? 7,
     notes: entry.notes,
   };
   const json = JSON.stringify(payload);
@@ -135,6 +138,7 @@ export function parseShareParam(param: string): ParsedShareChart | null {
       artist: payload.artist ?? "Unknown",
       bpm: typeof payload.bpm === "number" ? payload.bpm : 120,
       startOffset: typeof payload.offset === "number" ? payload.offset : 0,
+      keyMode: payload.km === 5 ? 5 : 7,
       notes: payload.notes.filter(
         (n: unknown): n is ChartNote =>
           n !== null &&
@@ -175,6 +179,7 @@ export async function fetchChartFromUrl(url: string): Promise<ParsedShareChart |
           : typeof payload.offset === "number"
           ? payload.offset
           : 0,
+      keyMode: payload.keyMode === 5 || payload.km === 5 ? 5 : 7,
       notes,
     };
   } catch {

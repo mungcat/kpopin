@@ -34,6 +34,7 @@ export interface GameState {
   videoTitle: string | null;
   bpm: number;
   startOffset: number;
+  keyMode: 5 | 7;
   chart: ChartNote[];
   activeNotes: Note[];
   recordedNotes: ChartNote[];
@@ -55,6 +56,7 @@ export interface GameState {
   setVideoTitle: (title: string | null) => void;
   setBpm: (bpm: number) => void;
   setStartOffset: (offset: number) => void;
+  setKeyMode: (mode: 5 | 7) => void;
   setMode: (mode: GameMode) => void;
   setChart: (chart: ChartNote[]) => void;
   setIsVideoReady: (ready: boolean) => void;
@@ -88,6 +90,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   videoTitle: null,
   bpm: 120,
   startOffset: 0,
+  keyMode: 7 as 5 | 7,
   chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],
@@ -109,6 +112,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setVideoTitle: (title) => set({ videoTitle: title }),
   setBpm: (bpm) => set({ bpm }),
   setStartOffset: (offset) => set({ startOffset: offset }),
+  setKeyMode: (mode) => set({ keyMode: mode, laneActive: Array(mode).fill(false) }),
   setMode: (mode) => set({ mode }),
   setChart: (chart) => set({ chart }),
   setIsVideoReady: (ready) => set({ isVideoReady: ready }),

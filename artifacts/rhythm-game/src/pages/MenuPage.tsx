@@ -178,7 +178,38 @@ export default function MenuPage() {
   const [highScores, setHighScores] = useState<Record<string, number>>({});
   const [urlFocused, setUrlFocused] = useState(false);
   const [libraryEntries, setLibraryEntries] = useState<LibraryEntry[]>([]);
+  const [clipboardPasted, setClipboardPasted] = useState(false);
   const fetchRef = useRef(false);
+  const urlInputRef = useRef<HTMLInputElement>(null);
+
+  const tryPasteFromClipboard = async (onlyIfEmpty = true) => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const trimmed = text?.trim();
+      if (!trimmed) return;
+      if (onlyIfEmpty && urlInput.trim()) return;
+      if (trimmed === urlInput.trim()) return;
+      const isYt = !!extractVideoId(trimmed);
+      const isUrl = trimmed.startsWith("http://") || trimmed.startsWith("https://");
+      if (isYt || isUrl) {
+        setUrlInput(trimmed);
+        setError("");
+        setClipboardPasted(true);
+        setTimeout(() => setClipboardPasted(false), 2500);
+      }
+    } catch {
+    }
+  };
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        tryPasteFromClipboard(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [urlInput]);
 
   const inputMode = detectInputMode(urlInput);
 
@@ -380,19 +411,20 @@ export default function MenuPage() {
                 className="text-xs font-bold tracking-widest uppercase transition-colors"
                 style={{ color: urlFocused && inputHint ? inputHintColor : "rgba(0,245,255,0.7)" }}
               >
-                {inputHint && urlFocused ? inputHint : "YouTube URL · JSON 채보 URL"}
+                {inputHint && urlFocused ? inputHint : "YouTube · Shorts · JSON 채보 URL"}
               </span>
             </div>
             <div className="flex gap-2">
               <div className="flex-1 relative">
                 <input
+                  ref={urlInputRef}
                   type="text"
                   value={urlInput}
-                  onChange={(e) => { setUrlInput(e.target.value); setError(""); }}
-                  onFocus={() => setUrlFocused(true)}
+                  onChange={(e) => { setUrlInput(e.target.value); setError(""); setClipboardPasted(false); }}
+                  onFocus={() => { setUrlFocused(true); tryPasteFromClipboard(true); }}
                   onBlur={() => setUrlFocused(false)}
                   onKeyDown={(e) => e.key === "Enter" && handleSubmit("playing")}
-                  placeholder="YouTube URL 또는 JSON 채보 파일 URL..."
+                  placeholder="YouTube · Shorts · JSON 채보 URL..."
                   className="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-white/15 focus:outline-none focus:border-cyan-400/60 transition-colors"
                 />
                 {inputMode !== "empty" && inputMode !== "unknown" && (
@@ -418,8 +450,14 @@ export default function MenuPage() {
                 </div>
               )}
             </div>
+            {clipboardPasted && !error && (
+              <p className="text-green-400/80 text-[10px] mt-1.5 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block" />
+                클립보드에서 자동으로 붙여넣기했습니다
+              </p>
+            )}
             {error && <p className="text-red-400 text-xs mt-1.5">{error}</p>}
-            {inputMode === "json" && !error && (
+            {inputMode === "json" && !error && !clipboardPasted && (
               <p className="text-violet-400/60 text-[10px] mt-1.5">
                 GitHub Gist, Raw JSON 파일 등 외부 채보 URL을 지원합니다
               </p>
