@@ -32,6 +32,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     processHoldRelease,
     startHold,
     resolveHold,
+    releaseHoldSilent,
     addHoldTick,
     setMode,
     videoId,
@@ -91,7 +92,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
           autoPlayHitRef.current.add(note.id);
           if ((note.duration ?? 0) > 0) {
             const endTime = note.time + note.duration!;
-            startHold(note.id, note.key - 1, endTime, currentTime);
+            startHold(note.id, note.key - 1, endTime, currentTime, "perfect");
             autoHoldEndRef.current.set(note.id, { lane: note.key - 1, endTime });
           } else {
             hitNote(note.id, "perfect", note.key - 1);
@@ -114,12 +115,12 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
           continue;
         }
         if (currentTime >= endTime) {
-          resolveHold("perfect", lane);
+          releaseHoldSilent(lane);
           autoHoldEndRef.current.delete(noteId);
         }
       }
     },
-    [autoPlay, resolveHold]
+    [autoPlay, releaseHoldSilent]
   );
 
   const processActiveHolds = useCallback(
@@ -137,7 +138,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         if (!hold) continue;
 
         if (currentTime > hold.endTime + MISS_WINDOW) {
-          resolveHold("miss", lane);
+          releaseHoldSilent(lane);
           continue;
         }
 
@@ -147,7 +148,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         }
       }
     },
-    [autoPlay, resolveHold, addHoldTick]
+    [autoPlay, releaseHoldSilent, addHoldTick]
   );
 
   const checkMissedNotes = useCallback(

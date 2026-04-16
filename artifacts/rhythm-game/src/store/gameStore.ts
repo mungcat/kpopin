@@ -77,8 +77,9 @@ export interface GameState {
   hitNote: (noteId: string, judgment: JudgmentType, lane: number) => void;
   processPlayHit: (laneIndex: number, currentTime: number) => void;
   processHoldRelease: (laneIndex: number, currentTime: number) => void;
-  startHold: (noteId: string, lane: number, endTime: number, pressTime: number) => void;
+  startHold: (noteId: string, lane: number, endTime: number, pressTime: number, judgment: JudgmentType) => void;
   resolveHold: (judgment: JudgmentType, lane: number) => void;
+  releaseHoldSilent: (lane: number) => void;
   addHoldTick: (lane: number, newLastTickTime: number) => void;
   addRecordedNote: (note: ChartNote) => void;
   clearRecordedNotes: () => void;
@@ -199,7 +200,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
 
     if ((note.duration ?? 0) > 0) {
-      get().startHold(note.id, laneIndex, note.time + note.duration!, currentTime);
+      get().startHold(note.id, laneIndex, note.time + note.duration!, currentTime, judgment);
     } else {
       get().hitNote(note.id, judgment, laneIndex);
     }
@@ -210,26 +211,35 @@ export const useGameStore = create<GameState>((set, get) => ({
     const hold = state.activeHolds[laneIndex];
     if (!hold) return;
 
-    let judgment: JudgmentType;
     if (currentTime < hold.endTime - MISS_WINDOW) {
-      judgment = "miss";
+      get().resolveHold("miss", laneIndex);
     } else {
-      const absDiff = Math.abs(currentTime - hold.endTime);
-      if (absDiff <= PERFECT_WINDOW * 3) judgment = "perfect";
-      else if (absDiff <= GREAT_WINDOW * 3) judgment = "great";
-      else judgment = "great";
+      get().releaseHoldSilent(laneIndex);
     }
-
-    get().resolveHold(judgment, laneIndex);
   },
 
-  startHold: (noteId, lane, endTime, pressTime) =>
+  startHold: (noteId, lane, endTime, pressTime, judgment) =>
     set((state) => {
+      const base = BASE_SCORE[judgment];
+      const multiplier = judgment !== "miss"
+        ? 1 + Math.min(state.combo, 100) * 0.02
+        : 1;
+      const gained = Math.round(base * multiplier);
+      const newCombo = judgment === "miss" ? 0 : state.combo + 1;
+      const newMaxCombo = Math.max(state.maxCombo, newCombo);
+      const judgmentId = `j-${Date.now()}-${Math.random()}`;
+
       const newHoldingLanes = [...state.holdingLanes];
       newHoldingLanes[lane] = true;
       const newLaneActive = [...state.laneActive];
       newLaneActive[lane] = true;
       return {
+        score: state.score + gained,
+        combo: newCombo,
+        maxCombo: newMaxCombo,
+        perfectCount: judgment === "perfect" ? state.perfectCount + 1 : state.perfectCount,
+        greatCount: judgment === "great" ? state.greatCount + 1 : state.greatCount,
+        missCount: judgment === "miss" ? state.missCount + 1 : state.missCount,
         activeNotes: state.activeNotes.filter((n) => n.id !== noteId),
         holdingLanes: newHoldingLanes,
         laneActive: newLaneActive,
@@ -237,6 +247,10 @@ export const useGameStore = create<GameState>((set, get) => ({
           ...state.activeHolds,
           [lane]: { noteId, endTime, lastTickTime: pressTime },
         },
+        judgmentEvents: [
+          ...state.judgmentEvents,
+          { id: judgmentId, type: judgment, lane, timestamp: Date.now() },
+        ],
       };
     }),
 
@@ -273,6 +287,22 @@ export const useGameStore = create<GameState>((set, get) => ({
           ...state.judgmentEvents,
           { id: judgmentId, type: judgment, lane, timestamp: Date.now() },
         ],
+      };
+    }),
+
+  releaseHoldSilent: (lane) =>
+    set((state) => {
+      if (!state.activeHolds[lane]) return {};
+      const newHoldingLanes = [...state.holdingLanes];
+      newHoldingLanes[lane] = false;
+      const newLaneActive = [...state.laneActive];
+      newLaneActive[lane] = false;
+      const newActiveHolds = { ...state.activeHolds };
+      delete newActiveHolds[lane];
+      return {
+        activeHolds: newActiveHolds,
+        holdingLanes: newHoldingLanes,
+        laneActive: newLaneActive,
       };
     }),
 
