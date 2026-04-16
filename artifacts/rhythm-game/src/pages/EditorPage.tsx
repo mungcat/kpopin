@@ -27,7 +27,7 @@ import {
   User,
   Link,
 } from "lucide-react";
-import { chartToJson, parseChartData, LANE_KEYS, LANE_COLORS } from "../utils/chart";
+import { chartToJson, parseChartData, getLaneKeys, getLaneColors } from "../utils/chart";
 import { saveChartJson, loadChartJson } from "../utils/storage";
 import {
   saveToLibrary,
@@ -60,6 +60,8 @@ export default function EditorPage() {
     laneActive,
     addRecordedNote,
     setLaneActive,
+    keyMode,
+    setKeyMode,
   } = useGameStore();
 
   const { scrollSpeed } = useConfigStore();
@@ -448,6 +450,30 @@ export default function EditorPage() {
               {syncFlash ? `${startOffset.toFixed(2)}s ✓` : "Sync"}
             </button>
 
+            <div className="flex rounded-lg overflow-hidden border border-white/10 shrink-0">
+              {([5, 7] as const).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    if (keyMode === k) return;
+                    if (
+                      recordedNotes.length > 0 &&
+                      !confirm(`${k}K로 변경하면 기존 ${7 - k + (k === 5 ? 2 : 0)}개 레인의 노트가 제거될 수 있습니다. 계속할까요?`)
+                    ) return;
+                    setKeyMode(k);
+                    useGameStore.setState({ recordedNotes: recordedNotes.filter(n => n.key <= k) });
+                  }}
+                  className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                    keyMode === k
+                      ? "bg-cyan-500/25 text-cyan-300"
+                      : "bg-transparent text-white/35 hover:text-white/70"
+                  }`}
+                >
+                  {k}K
+                </button>
+              ))}
+            </div>
+
             <div className="flex-1" />
 
             {!gameStarted ? (
@@ -580,8 +606,8 @@ export default function EditorPage() {
 
         <div className="shrink-0 px-3 pt-2 pb-1">
           <div className="flex gap-1">
-            {LANE_KEYS.map((key, i) => {
-              const color = LANE_COLORS[i];
+            {getLaneKeys(keyMode).map((key, i) => {
+              const color = getLaneColors(keyMode)[i];
               const active = laneActive[i];
               return (
                 <button
@@ -642,11 +668,11 @@ export default function EditorPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4">
-            <div className="grid grid-cols-7 gap-2 mb-4 text-center">
-              {LANE_KEYS.map((k, i) => (
+            <div className={`grid gap-2 mb-4 text-center`} style={{ gridTemplateColumns: `repeat(${keyMode}, minmax(0, 1fr))` }}>
+              {getLaneKeys(keyMode).map((k, i) => (
                 <div key={i}>
                   <div className="text-white/30 text-xs">{k}</div>
-                  <div className="font-bold text-sm" style={{ color: LANE_COLORS[i] }}>
+                  <div className="font-bold text-sm" style={{ color: getLaneColors(keyMode)[i] }}>
                     {recordedNotes.filter((n) => n.key === i + 1).length}
                   </div>
                 </div>
