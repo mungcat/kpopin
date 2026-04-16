@@ -37,6 +37,7 @@ export default function ResultPage() {
     setVideoId,
     videoTitle,
     communityChartId,
+    communityShareUrl,
   } = useGameStore();
 
   const [prevHighScore, setPrevHighScore] = useState(0);
@@ -97,7 +98,7 @@ export default function ResultPage() {
   const handleShare = async () => {
     const title = videoTitle || "BMS.tube";
     const text = `🎶 ${title}\n정확도 ${accuracy.toFixed(1)}% · ${rank.label}랭크 달성!\nBMS.tube에서 도전해보세요!`;
-    const gameUrl = `${window.location.origin}/?v=${videoId}`;
+    const gameUrl = communityShareUrl || (videoId ? `${window.location.origin}/?v=${videoId}` : window.location.origin);
     const sharePageUrl = videoId
       ? `${window.location.origin}/api/share?v=${encodeURIComponent(videoId)}&t=${encodeURIComponent(title)}&back=${encodeURIComponent(gameUrl)}`
       : gameUrl;

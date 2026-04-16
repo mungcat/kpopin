@@ -112,6 +112,18 @@ router.post("/charts/:id/like", (req, res) => {
   res.json({ likes: chart.likes, weeklyLikes: chart.weeklyLikes[week] });
 });
 
+router.get("/og-image", (_req, res) => {
+  const week = getWeekKey();
+  const top = charts.slice().sort((a, b) => {
+    return (b.weeklyLikes[week] ?? 0) - (a.weeklyLikes[week] ?? 0);
+  })[0];
+  const fallback = "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg";
+  const imageUrl = top?.videoId
+    ? `https://img.youtube.com/vi/${top.videoId}/maxresdefault.jpg`
+    : fallback;
+  res.redirect(302, imageUrl);
+});
+
 router.get("/share", (req, res) => {
   const videoId = String(req.query.v || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
   const rawTitle = String(req.query.t || "BMS.tube").slice(0, 100);

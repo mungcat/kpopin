@@ -196,6 +196,7 @@ export default function MenuPage() {
     setSelectedSongId,
     setStartOffset,
     setCommunityChartId,
+    setCommunityShareUrl,
     setKeyMode,
     bpm,
   } = useGameStore();
@@ -396,6 +397,7 @@ export default function MenuPage() {
       setChart(loaded.notes);
       setSelectedSongId(null);
       setCommunityChartId(chart.id);
+      setCommunityShareUrl(chart.shareUrl);
       setMode("playing");
     } catch {
       setError("채보를 불러오는 중 오류가 발생했습니다.");

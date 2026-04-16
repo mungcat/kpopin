@@ -114,7 +114,7 @@ export default function GamePage() {
     ? "#00f5ff"
     : "white";
 
-  const videoOpacity = dimmer / 100 * 0.4;
+  const videoOpacity = dimmer / 100 * 0.3;
 
   return (
     <div
