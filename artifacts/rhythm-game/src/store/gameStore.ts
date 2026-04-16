@@ -109,7 +109,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   videoTitle: null,
   bpm: 120,
   startOffset: 0,
-  keyMode: 7 as 5 | 7,
+  keyMode: 5 as 5 | 7,
   chart: generateDummyChart(120),
   activeNotes: [],
   recordedNotes: [],

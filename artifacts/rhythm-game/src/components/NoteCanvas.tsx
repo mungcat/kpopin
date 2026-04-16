@@ -3,7 +3,7 @@ import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
 import { getLaneColors, BASE_NOTE_FALL_TIME } from "../utils/chart";
 const NOTE_HEIGHT = 20;
-const KEY_ZONE_HEIGHT = 80;
+const KEY_ZONE_HEIGHT = 120;
 
 interface NoteCanvasProps {
   onLaneTouchStart?: (laneIndex: number) => void;

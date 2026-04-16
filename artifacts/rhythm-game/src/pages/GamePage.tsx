@@ -221,7 +221,10 @@ export default function GamePage() {
           {isVideoReady && !gameStarted && (
             <div
               className="absolute inset-0 z-20 flex flex-col items-center justify-center select-none"
-              style={{ background: "rgba(5,5,16,0.82)", backdropFilter: "blur(6px)" }}
+              style={{ background: "rgba(5,5,16,0.82)", backdropFilter: "blur(6px)", touchAction: "manipulation" }}
+              onPointerDown={(e) => {
+                if (!showSettings) handleGameStart();
+              }}
             >
               {videoTitle && (
                 <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-5 px-6 text-center max-w-xs truncate">
@@ -232,10 +235,7 @@ export default function GamePage() {
                 <p className="text-white/30 text-xs tracking-widest mb-5">AUTO-GENERATED CHART</p>
               )}
 
-              <button
-                onPointerDown={(e) => { if (!showSettings) { handleGameStart(); } e.stopPropagation(); }}
-                className="mb-3 cursor-pointer"
-              >
+              <div className="mb-3 pointer-events-none">
                 <div
                   className="text-2xl sm:text-3xl font-black tracking-widest text-transparent bg-clip-text"
                   style={{
@@ -247,14 +247,14 @@ export default function GamePage() {
                 >
                   {autoPlay ? "AUTO PLAY" : "TOUCH TO START"}
                 </div>
-              </button>
-              <p className="text-white/25 text-xs tracking-widest mb-6">
+              </div>
+              <p className="text-white/25 text-xs tracking-widest mb-6 pointer-events-none">
                 {autoPlay ? "노트가 자동으로 입력됩니다" : "or press any key"}
               </p>
 
               <button
                 onPointerDown={(e) => { e.stopPropagation(); setAutoPlay(!autoPlay); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-bold tracking-widest transition-all mb-6 ${
+                className={`flex items-center gap-2 px-5 py-3 rounded-full border text-xs font-bold tracking-widest transition-all mb-6 ${
                   autoPlay
                     ? "bg-violet-500/25 border-violet-400/60 text-violet-300"
                     : "bg-white/5 border-white/15 text-white/30 hover:border-white/30 hover:text-white/60"
@@ -268,7 +268,7 @@ export default function GamePage() {
               </button>
 
               {!autoPlay && (
-                <div className="flex gap-1.5 items-center">
+                <div className="flex gap-1.5 items-center pointer-events-none">
                   {laneKeys.map((k, i) => (
                     <div
                       key={i}
@@ -285,7 +285,7 @@ export default function GamePage() {
                 </div>
               )}
               {!autoPlay && (
-                <p className="text-white/15 text-[10px] mt-2 tracking-widest">
+                <p className="text-white/15 text-[10px] mt-2 tracking-widest pointer-events-none">
                   {laneKeys.join(" · ")}
                 </p>
               )}
