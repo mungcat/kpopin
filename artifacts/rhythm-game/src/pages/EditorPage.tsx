@@ -375,23 +375,18 @@ export default function EditorPage() {
                   <input
                     type="text"
                     value={changeVideoInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setChangeVideoInput(val);
-                      const vid = extractVideoId(val.trim());
-                      if (vid) {
-                        setVideoId(vid);
-                        setYoutubeUrl(`https://youtu.be/${vid}`);
-                        setIsVideoReady(false);
-                        setChangeVideoInput("");
-                        setShowChangeVideo(false);
-                      }
-                    }}
+                    onChange={(e) => setChangeVideoInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleChangeVideo()}
                     placeholder="YouTube URL 붙여넣기..."
                     autoFocus
                     className="flex-1 bg-black/50 border border-cyan-500/40 rounded-lg px-2.5 py-1 text-white text-xs focus:outline-none"
                   />
+                  <button
+                    onClick={handleChangeVideo}
+                    className="px-2 py-1 bg-cyan-500/20 border border-cyan-500/40 rounded-lg text-cyan-300 text-xs hover:bg-cyan-500/30 transition-colors"
+                  >
+                    변경
+                  </button>
                   <button onClick={() => setShowChangeVideo(false)} className="text-white/30">
                     <X className="w-4 h-4" />
                   </button>
