@@ -1,9 +1,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
-import { LANE_COLORS, BASE_NOTE_FALL_TIME } from "../utils/chart";
-
-const LANE_COUNT = 7;
+import { getLaneColors, BASE_NOTE_FALL_TIME } from "../utils/chart";
 const NOTE_HEIGHT = 20;
 const KEY_ZONE_HEIGHT = 80;
 
@@ -24,7 +22,11 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     bpm,
     gameStarted,
     startOffset,
+    keyMode,
   } = useGameStore();
+
+  const LANE_COUNT = keyMode;
+  const LANE_COLORS = getLaneColors(keyMode);
   const { scrollSpeed } = useConfigStore();
 
   const effectiveNoteFallTime = BASE_NOTE_FALL_TIME / scrollSpeed;
@@ -269,6 +271,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     gameStarted,
     startOffset,
     effectiveNoteFallTime,
+    keyMode,
   ]);
 
   useEffect(() => {
@@ -302,7 +305,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       const lane = Math.floor(relX / laneW);
       return Math.max(0, Math.min(LANE_COUNT - 1, lane));
     },
-    []
+    [LANE_COUNT]
   );
 
   const handlePointerDown = useCallback(

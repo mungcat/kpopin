@@ -22,7 +22,7 @@ function LoadingOverlay({ message }: { message: string }) {
           className="text-3xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500 animate-pulse"
           style={{ animationDuration: "1.2s" }}
         >
-          KEYBEAT
+          BMS.tube
         </h1>
         <p className="text-white/30 text-xs tracking-widest mt-1 animate-pulse" style={{ animationDuration: "1.2s" }}>
           {message}

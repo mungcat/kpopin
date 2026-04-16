@@ -376,9 +376,9 @@ export default function MenuPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500 leading-none">
-                KEYBEAT
+                BMS.tube
               </h1>
-              <p className="text-white/25 text-[10px] tracking-widest uppercase leading-none mt-0.5">7Key Rhythm Game</p>
+              <p className="text-white/25 text-[10px] tracking-widest uppercase leading-none mt-0.5">5 / 7Key Rhythm Game</p>
             </div>
           </div>
           <button

@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { useGameStore, spawnNote } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
 import {
-  LANE_KEY_CODES,
+  getLaneKeyCodes,
   BASE_NOTE_FALL_TIME,
   MISS_WINDOW,
 } from "../utils/chart";
@@ -35,6 +35,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     addHoldTick,
     setMode,
     videoId,
+    keyMode,
   } = useGameStore();
 
   const { scrollSpeed, globalOffset, autoPlay } = useConfigStore();
@@ -229,8 +230,9 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
   }, [mode, isVideoReady, gameStarted, videoId, gameLoop, editorLoop]);
 
   useEffect(() => {
+    const laneKeyCodes = getLaneKeyCodes(useGameStore.getState().keyMode);
     const handleKeyDown = async (e: KeyboardEvent) => {
-      const laneIndex = LANE_KEY_CODES.indexOf(e.code);
+      const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
       e.preventDefault();
 
@@ -256,7 +258,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     };
 
     const handleKeyUp = async (e: KeyboardEvent) => {
-      const laneIndex = LANE_KEY_CODES.indexOf(e.code);
+      const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
 
       if (mode === "editor") {
@@ -298,6 +300,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     };
   }, [
     mode,
+    keyMode,
     processPlayHit,
     processHoldRelease,
     setLaneActive,

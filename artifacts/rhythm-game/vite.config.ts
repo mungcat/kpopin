@@ -66,6 +66,13 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    proxy: {
+      "/bms-api": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+        rewrite: (path: string) => path.replace(/^\/bms-api/, "/api"),
+      },
+    },
   },
   preview: {
     port,

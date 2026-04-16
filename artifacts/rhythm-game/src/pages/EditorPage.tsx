@@ -200,7 +200,7 @@ export default function EditorPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `keybeat_${videoId || "chart"}.json`;
+    a.download = `bmstube_${videoId || "chart"}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setSaved(true);
