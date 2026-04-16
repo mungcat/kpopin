@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Star, Trash2, Plus } from "lucide-react";
+import { X, Star, Trash2, Plus, Bot } from "lucide-react";
 import { useConfigStore } from "../store/configStore";
 import { extractVideoId } from "../utils/youtube";
 
@@ -14,11 +14,13 @@ export default function SettingsModal({ onClose, currentUrl }: SettingsModalProp
     globalOffset,
     dimmer,
     favorites,
+    autoPlay,
     setScrollSpeed,
     setGlobalOffset,
     setDimmer,
     addFavorite,
     removeFavorite,
+    setAutoPlay,
   } = useConfigStore();
 
   const [favInput, setFavInput] = useState("");
@@ -62,6 +64,33 @@ export default function SettingsModal({ onClose, currentUrl }: SettingsModalProp
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
+          <section>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bot className="w-3.5 h-3.5 text-violet-400" />
+                <span className="text-white/60 text-xs font-bold tracking-widest uppercase">오토 플레이</span>
+              </div>
+              <button
+                onClick={() => setAutoPlay(!autoPlay)}
+                className={`relative w-11 h-6 rounded-full border transition-all ${
+                  autoPlay
+                    ? "bg-violet-500/40 border-violet-400"
+                    : "bg-white/5 border-white/15"
+                }`}
+                style={{ touchAction: "manipulation" }}
+              >
+                <span
+                  className={`absolute top-0.5 w-5 h-5 rounded-full transition-all ${
+                    autoPlay ? "left-5 bg-violet-300" : "left-0.5 bg-white/30"
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="text-white/20 text-[10px] mt-1.5">
+              {autoPlay ? "노트가 자동으로 Perfect 판정됩니다 · 채보 감상 모드" : "직접 키를 눌러 노트를 처리합니다"}
+            </p>
+          </section>
+
           <section>
             <div className="flex items-center justify-between mb-3">
               <span className="text-white/60 text-xs font-bold tracking-widest uppercase">노트 속도</span>

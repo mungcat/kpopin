@@ -32,7 +32,7 @@ export default function GamePage() {
     bpm,
   } = useGameStore();
 
-  const { dimmer, globalOffset } = useConfigStore();
+  const { dimmer, globalOffset, autoPlay, setAutoPlay } = useConfigStore();
 
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [videoError, setVideoError] = useState(false);
@@ -181,6 +181,19 @@ export default function GamePage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {autoPlay && (
+              <span
+                className="text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded-full animate-pulse"
+                style={{
+                  background: "rgba(168,85,247,0.25)",
+                  color: "#c084fc",
+                  border: "1px solid rgba(168,85,247,0.5)",
+                  animationDuration: "2s",
+                }}
+              >
+                AUTO
+              </span>
+            )}
             <div className="flex gap-1.5 text-[11px] font-semibold">
               <span className="text-cyan-400">{perfectCount}P</span>
               <span className="text-violet-400">{greatCount}G</span>
@@ -206,9 +219,8 @@ export default function GamePage() {
 
           {isVideoReady && !gameStarted && (
             <div
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center cursor-pointer select-none"
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center select-none"
               style={{ background: "rgba(5,5,16,0.82)", backdropFilter: "blur(6px)" }}
-              onPointerDown={(e) => { if (!showSettings) handleGameStart(); e.stopPropagation(); }}
             >
               {videoTitle && (
                 <p className="text-white/50 text-xs sm:text-sm font-medium tracking-wider mb-5 px-6 text-center max-w-xs truncate">
@@ -219,35 +231,61 @@ export default function GamePage() {
                 <p className="text-white/30 text-xs tracking-widest mb-5">AUTO-GENERATED CHART</p>
               )}
 
-              <div className="mb-2">
+              <button
+                onPointerDown={(e) => { if (!showSettings) { handleGameStart(); } e.stopPropagation(); }}
+                className="mb-3 cursor-pointer"
+              >
                 <div
                   className="text-2xl sm:text-3xl font-black tracking-widest text-transparent bg-clip-text"
                   style={{
-                    backgroundImage: "linear-gradient(90deg, #00f5ff, #a855f7)",
+                    backgroundImage: autoPlay
+                      ? "linear-gradient(90deg, #a855f7, #c084fc)"
+                      : "linear-gradient(90deg, #00f5ff, #a855f7)",
                     animation: "pulse-text 1.6s ease-in-out infinite",
                   }}
                 >
-                  TOUCH TO START
+                  {autoPlay ? "AUTO PLAY" : "TOUCH TO START"}
                 </div>
-              </div>
-              <p className="text-white/25 text-xs tracking-widest mb-8">or press any key</p>
+              </button>
+              <p className="text-white/25 text-xs tracking-widest mb-6">
+                {autoPlay ? "노트가 자동으로 입력됩니다" : "or press any key"}
+              </p>
 
-              <div className="flex gap-1.5 items-center">
-                {LANE_KEYS.map((k, i) => (
-                  <div
-                    key={i}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
-                    style={{
-                      borderColor: LANE_COLORS[i] + "55",
-                      color: LANE_COLORS[i],
-                      background: LANE_COLORS[i] + "11",
-                    }}
-                  >
-                    {k}
-                  </div>
-                ))}
-              </div>
-              <p className="text-white/15 text-[10px] mt-2 tracking-widest">S · D · F · SP · J · K · L</p>
+              <button
+                onPointerDown={(e) => { e.stopPropagation(); setAutoPlay(!autoPlay); }}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-bold tracking-widest transition-all mb-6 ${
+                  autoPlay
+                    ? "bg-violet-500/25 border-violet-400/60 text-violet-300"
+                    : "bg-white/5 border-white/15 text-white/30 hover:border-white/30 hover:text-white/60"
+                }`}
+                style={{ touchAction: "manipulation" }}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full transition-colors ${autoPlay ? "bg-violet-400" : "bg-white/20"}`}
+                />
+                AUTO PLAY {autoPlay ? "ON" : "OFF"}
+              </button>
+
+              {!autoPlay && (
+                <div className="flex gap-1.5 items-center">
+                  {LANE_KEYS.map((k, i) => (
+                    <div
+                      key={i}
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
+                      style={{
+                        borderColor: LANE_COLORS[i] + "55",
+                        color: LANE_COLORS[i],
+                        background: LANE_COLORS[i] + "11",
+                      }}
+                    >
+                      {k}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!autoPlay && (
+                <p className="text-white/15 text-[10px] mt-2 tracking-widest">S · D · F · SP · J · K · L</p>
+              )}
             </div>
           )}
         </div>

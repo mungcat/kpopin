@@ -28,7 +28,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     videoId,
   } = useGameStore();
 
-  const { scrollSpeed, globalOffset } = useConfigStore();
+  const { scrollSpeed, globalOffset, autoPlay } = useConfigStore();
 
   const effectiveNoteFallTime = BASE_NOTE_FALL_TIME / scrollSpeed;
 
@@ -67,8 +67,28 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     [chart, addActiveNote, effectiveNoteFallTime]
   );
 
+  const autoPlayHitRef = useRef<Set<string>>(new Set());
+
+  const autoPlayHit = useCallback(
+    (currentTime: number) => {
+      if (!autoPlay) return;
+      const snapshot = useGameStore.getState().activeNotes;
+      for (const note of snapshot) {
+        if (autoPlayHitRef.current.has(note.id)) continue;
+        if (currentTime >= note.time) {
+          autoPlayHitRef.current.add(note.id);
+          hitNote(note.id, "perfect", note.key - 1);
+          setLaneActive(note.key - 1, true);
+          setTimeout(() => setLaneActive(note.key - 1, false), 80);
+        }
+      }
+    },
+    [autoPlay, hitNote, setLaneActive]
+  );
+
   const checkMissedNotes = useCallback(
     (currentTime: number) => {
+      if (autoPlay) return;
       if (currentTime - lastMissCheckRef.current < 0.05) return;
       lastMissCheckRef.current = currentTime;
       const snapshot = useGameStore.getState().activeNotes;
@@ -78,7 +98,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         }
       }
     },
-    [hitNote]
+    [autoPlay, hitNote]
   );
 
   const checkGameEnd = useCallback(() => {
@@ -98,10 +118,11 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     const currentTime = await getCurrentTime();
     setCurrentTime(currentTime);
     spawnNotes(currentTime);
+    autoPlayHit(currentTime);
     checkMissedNotes(currentTime);
     checkGameEnd();
     animFrameRef.current = requestAnimationFrame(gameLoop);
-  }, [getCurrentTime, setCurrentTime, spawnNotes, checkMissedNotes, checkGameEnd]);
+  }, [getCurrentTime, setCurrentTime, spawnNotes, autoPlayHit, checkMissedNotes, checkGameEnd]);
 
   const editorLoop = useCallback(async () => {
     if (useGameStore.getState().mode !== "editor") return;
@@ -113,6 +134,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
   useEffect(() => {
     cancelAnimationFrame(animFrameRef.current);
     spawnedNoteIds.current.clear();
+    autoPlayHitRef.current.clear();
     lastMissCheckRef.current = 0;
     lastTimeRef.current = 0;
 
