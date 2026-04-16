@@ -232,7 +232,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
 
   useEffect(() => {
     const laneKeyCodes = getLaneKeyCodes(useGameStore.getState().keyMode);
-    const handleKeyDown = async (e: KeyboardEvent) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
       e.preventDefault();
@@ -241,7 +241,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         if (editorPressRef.current.has(laneIndex)) return;
         const wallStart = performance.now();
         setLaneActive(laneIndex, true);
-        const rawTime = await getCurrentTime();
+        const rawTime = lastTimeRef.current;
         editorPressRef.current.set(laneIndex, {
           wallStart,
           videoTime: parseFloat(rawTime.toFixed(3)),
@@ -253,12 +253,12 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       if (!useGameStore.getState().gameStarted) return;
 
       setLaneActive(laneIndex, true);
-      const rawTime = await getCurrentTime();
+      const rawTime = lastTimeRef.current;
       const adjustedTime = rawTime + globalOffset / 1000;
       processPlayHit(laneIndex, adjustedTime);
     };
 
-    const handleKeyUp = async (e: KeyboardEvent) => {
+    const handleKeyUp = (e: KeyboardEvent) => {
       const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
 
@@ -268,7 +268,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         setLaneActive(laneIndex, false);
         if (press) {
           const holdDuration = Math.max(0, (performance.now() - press.wallStart) / 1000 - 0.02);
-          if (holdDuration >= 0.1) {
+          const minHoldDuration = 30 / useGameStore.getState().bpm;
+          if (holdDuration >= minHoldDuration) {
             addRecordedNote({
               time: press.videoTime,
               key: laneIndex + 1,
@@ -285,7 +286,7 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
 
       const state = useGameStore.getState();
       if (state.activeHolds[laneIndex]) {
-        const rawTime = await getCurrentTime();
+        const rawTime = lastTimeRef.current;
         const adjustedTime = rawTime + globalOffset / 1000;
         processHoldRelease(laneIndex, adjustedTime);
       } else {
@@ -306,7 +307,6 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     processHoldRelease,
     setLaneActive,
     addRecordedNote,
-    getCurrentTime,
     globalOffset,
   ]);
 

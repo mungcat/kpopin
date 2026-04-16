@@ -178,7 +178,8 @@ export default function EditorPage() {
     setLaneActive(laneIndex, false);
     if (!press || !gameStarted) return;
     const holdDuration = Math.max(0, (performance.now() - press.wallStart) / 1000 - 0.02);
-    if (holdDuration >= 0.1) {
+    const minHoldDuration = 30 / bpm;
+    if (holdDuration >= minHoldDuration) {
       addRecordedNote({
         time: press.videoTime,
         key: laneIndex + 1,
@@ -187,7 +188,7 @@ export default function EditorPage() {
     } else {
       addRecordedNote({ time: press.videoTime, key: laneIndex + 1 });
     }
-  }, [gameStarted, setLaneActive, addRecordedNote]);
+  }, [gameStarted, setLaneActive, addRecordedNote, bpm]);
 
   const handleClear = useCallback(() => {
     if (confirm("모든 노트를 삭제할까요?")) {

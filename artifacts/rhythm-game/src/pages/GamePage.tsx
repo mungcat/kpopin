@@ -42,7 +42,6 @@ export default function GamePage() {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [videoError, setVideoError] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const lastTimeRef = useRef(0);
 
   useEffect(() => {
     if (!videoId) {
@@ -68,17 +67,6 @@ export default function GamePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [gameStarted, isVideoReady, showSettings, handleGameStart]);
 
-  const getCurrentTimeSync = useCallback(async () => {
-    if (!playerRef.current) return lastTimeRef.current;
-    try {
-      const t = await playerRef.current.getCurrentTime();
-      lastTimeRef.current = t;
-      return t;
-    } catch {
-      return lastTimeRef.current;
-    }
-  }, []);
-
   const onReady = useCallback((event: YouTubeEvent) => {
     playerRef.current = event.target;
     setIsVideoReady(true);
@@ -94,27 +82,27 @@ export default function GamePage() {
     setMode("menu");
   };
 
-  const handleLaneTouchStart = useCallback(async (laneIndex: number) => {
+  const handleLaneTouchStart = useCallback((laneIndex: number) => {
     if (!gameStarted) {
       handleGameStart();
       return;
     }
     setLaneActive(laneIndex, true);
-    const rawTime = await getCurrentTimeSync();
+    const rawTime = useGameStore.getState().currentTime;
     const adjustedTime = rawTime + globalOffset / 1000;
     processPlayHit(laneIndex, adjustedTime);
-  }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, getCurrentTimeSync, globalOffset]);
+  }, [gameStarted, handleGameStart, processPlayHit, setLaneActive, globalOffset]);
 
-  const handleLaneTouchEnd = useCallback(async (laneIndex: number) => {
+  const handleLaneTouchEnd = useCallback((laneIndex: number) => {
     const state = useGameStore.getState();
     if (state.activeHolds[laneIndex]) {
-      const rawTime = await getCurrentTimeSync();
+      const rawTime = state.currentTime;
       const adjustedTime = rawTime + globalOffset / 1000;
       processHoldRelease(laneIndex, adjustedTime);
     } else {
       setLaneActive(laneIndex, false);
     }
-  }, [processHoldRelease, setLaneActive, getCurrentTimeSync, globalOffset]);
+  }, [processHoldRelease, setLaneActive, globalOffset]);
 
   const comboColor = combo >= 100
     ? "#ff00ff"
