@@ -218,7 +218,14 @@ export default function ChartLibraryModal({ onClose, onLoad }: ChartLibraryModal
 
         <div className="flex-1 overflow-y-auto">
           {tab === "my" ? (
-            entries.length === 0 ? (
+            <>
+            <div className="px-4 py-2.5 bg-violet-500/5 border-b border-white/5 flex items-center gap-2">
+              <HandMetal className="w-3 h-3 text-violet-400/60 shrink-0" />
+              <p className="text-violet-400/60 text-[10px] font-semibold">
+                이 기기에만 저장됩니다 · 다른 기기에서는 <span className="text-cyan-400/70">커뮤니티 탭</span>에서 확인하세요
+              </p>
+            </div>
+            {entries.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <HandMetal className="w-10 h-10 text-white/10" />
                 <p className="text-white/30 text-sm">저장된 채보가 없습니다</p>
@@ -330,7 +337,8 @@ export default function ChartLibraryModal({ onClose, onLoad }: ChartLibraryModal
                   );
                 })}
               </div>
-            )
+            )}
+            </>
           ) : (
             <div>
               <div className="px-4 py-3 bg-cyan-500/5 border-b border-white/5 shrink-0">

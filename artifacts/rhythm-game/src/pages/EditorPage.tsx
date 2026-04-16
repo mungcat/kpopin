@@ -81,6 +81,7 @@ export default function EditorPage() {
   const [syncFlash, setSyncFlash] = useState(false);
   const [publishFlash, setPublishFlash] = useState(false);
   const [savedToLib, setSavedToLib] = useState(false);
+  const [communityStatus, setCommunityStatus] = useState<"idle" | "ok" | "fail">("idle");
   const [videoTitle, setLocalVideoTitle] = useState("");
   const [songTitleInput, setSongTitleInput] = useState("");
   const [artistInput, setArtistInput] = useState("");
@@ -255,6 +256,7 @@ export default function EditorPage() {
     });
     setSavedToLib(true);
     setTimeout(() => setSavedToLib(false), 2500);
+    setCommunityStatus("idle");
     const shareUrl = generateShareUrl(entry);
     apiFetch("/charts", {
       method: "POST",
@@ -268,7 +270,13 @@ export default function EditorPage() {
         keyMode: entry.keyMode,
         shareUrl,
       }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        setCommunityStatus(res.ok ? "ok" : "fail");
+      })
+      .catch(() => {
+        setCommunityStatus("fail");
+      });
   }, [recordedNotes, videoId, songTitleInput, artistInput, videoTitle, bpm, startOffset, keyMode]);
 
   const handlePublish = useCallback(() => {
@@ -280,6 +288,7 @@ export default function EditorPage() {
       artist: artistInput || "Unknown",
       bpm,
       startOffset,
+      keyMode,
       notes: recordedNotes,
       noteCount: recordedNotes.length,
       savedAt: Date.now(),
@@ -521,7 +530,8 @@ export default function EditorPage() {
             )}
           </div>
 
-          <div className="flex gap-1.5 flex-wrap">
+          <div className="flex flex-col gap-1">
+            <div className="flex gap-1.5 flex-wrap">
             <button
               onClick={handleSaveToLibrary}
               disabled={recordedNotes.length === 0}
@@ -591,6 +601,14 @@ export default function EditorPage() {
               테스트
               <ChevronRight className="w-3 h-3" />
             </button>
+          </div>
+          {communityStatus !== "idle" && (
+            <p className={`text-[10px] font-semibold ${communityStatus === "ok" ? "text-cyan-400/70" : "text-red-400/70"}`}>
+              {communityStatus === "ok"
+                ? "✓ 커뮤니티에 공개됨 — 다른 기기의 커뮤니티 탭에서 확인하세요"
+                : "✗ 커뮤니티 공개 실패 — 라이브러리에서 ↑ 버튼으로 다시 시도하세요"}
+            </p>
+          )}
           </div>
         </div>
 
