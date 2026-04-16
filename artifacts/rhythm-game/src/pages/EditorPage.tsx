@@ -242,17 +242,32 @@ export default function EditorPage() {
 
   const handleSaveToLibrary = useCallback(() => {
     if (recordedNotes.length === 0) return;
-    saveToLibrary({
+    const entry = saveToLibrary({
       videoId: videoId ?? null,
       title: songTitleInput || videoTitle || videoId || "Untitled",
       artist: artistInput || "Unknown",
       bpm,
       startOffset,
+      keyMode,
       notes: recordedNotes,
     });
     setSavedToLib(true);
     setTimeout(() => setSavedToLib(false), 2500);
-  }, [recordedNotes, videoId, songTitleInput, artistInput, videoTitle, bpm, startOffset]);
+    const shareUrl = generateShareUrl(entry);
+    fetch("/bms-api/charts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: entry.title,
+        artist: entry.artist,
+        bpm: entry.bpm,
+        videoId: entry.videoId,
+        noteCount: entry.noteCount,
+        keyMode: entry.keyMode,
+        shareUrl,
+      }),
+    }).catch(() => {});
+  }, [recordedNotes, videoId, songTitleInput, artistInput, videoTitle, bpm, startOffset, keyMode]);
 
   const handlePublish = useCallback(() => {
     if (recordedNotes.length === 0) return;
@@ -293,6 +308,14 @@ export default function EditorPage() {
     }
     setShowLibrary(false);
   }, [videoId, setBpm, setStartOffset, setVideoId, setYoutubeUrl, setIsVideoReady]);
+
+  useEffect(() => {
+    if (!showChangeVideo) return;
+    navigator.clipboard.readText().then((text) => {
+      const vid = extractVideoId(text.trim());
+      if (vid) setChangeVideoInput(text.trim());
+    }).catch(() => {});
+  }, [showChangeVideo]);
 
   const handleChangeVideo = useCallback(() => {
     const vid = extractVideoId(changeVideoInput.trim());

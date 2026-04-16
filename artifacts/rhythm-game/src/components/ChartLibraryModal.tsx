@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { X, Trash2, Play, Clock, Music, Copy, Check, FolderOpen, HandMetal, Globe, Sparkles, Upload, Loader2 } from "lucide-react";
+import { X, Trash2, Play, Clock, Music, Copy, Check, FolderOpen, HandMetal, Globe, Sparkles, Upload, Loader2, RefreshCw } from "lucide-react";
 import {
   loadAllFromLibrary,
   deleteFromLibrary,
@@ -333,11 +333,21 @@ export default function ChartLibraryModal({ onClose, onLoad }: ChartLibraryModal
           ) : (
             <div>
               <div className="px-4 py-3 bg-cyan-500/5 border-b border-white/5 shrink-0">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                  <p className="text-cyan-400/70 text-[11px] font-bold">
-                    유저가 공유한 채보 · 내 채보에서 ↑ 버튼으로 공개
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                    <p className="text-cyan-400/70 text-[11px] font-bold">
+                      채보 저장 시 자동으로 전체 공개됩니다 (베타)
+                    </p>
+                  </div>
+                  <button
+                    onClick={fetchCommunity}
+                    disabled={communityLoading}
+                    className="p-1.5 rounded-lg text-white/30 hover:text-cyan-300 transition-colors disabled:opacity-40"
+                    title="새로고침"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${communityLoading ? "animate-spin" : ""}`} />
+                  </button>
                 </div>
               </div>
 
