@@ -127,14 +127,13 @@ router.get("/og-image", (_req, res) => {
 router.get("/share", (req, res) => {
   const videoId = String(req.query.v || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
   const rawTitle = String(req.query.t || "BMS.tube").slice(0, 100);
-  const backUrl = String(req.query.back || `/?v=${videoId}`);
 
   const safeTitle = rawTitle.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const thumbnail = videoId
     ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
     : "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg";
   const description = "BMS.tube에서 유튜브 음악을 5K/7K 리듬게임으로 즐겨보세요!";
-  const safeBack = backUrl.startsWith("http") ? backUrl : `/?v=${videoId}`;
+  const dest = "/";
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.send(`<!DOCTYPE html>
@@ -150,20 +149,19 @@ router.get("/share", (req, res) => {
   <meta property="og:image" content="${thumbnail}" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
-  <meta property="og:url" content="${safeBack}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="🎶 ${safeTitle} - BMS.tube" />
   <meta name="twitter:description" content="${description}" />
   <meta name="twitter:image" content="${thumbnail}" />
-  <meta http-equiv="refresh" content="0;url=${safeBack}" />
+  <meta http-equiv="refresh" content="0;url=${dest}" />
 </head>
 <body style="background:#050510;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
   <div style="text-align:center;">
     <p style="font-size:2rem;">🎶</p>
     <p style="color:rgba(255,255,255,0.6);font-size:0.9rem;">BMS.tube로 이동 중...</p>
-    <a href="${safeBack}" style="color:#00f5ff;font-size:0.8rem;">바로 이동하기</a>
+    <a href="${dest}" style="color:#00f5ff;font-size:0.8rem;">바로 이동하기</a>
   </div>
-  <script>window.location.replace("${safeBack}");</script>
+  <script>window.location.replace("${dest}");</script>
 </body>
 </html>`);
 });
