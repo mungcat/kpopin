@@ -9,7 +9,7 @@ import GameEngine from "../components/GameEngine";
 import HitVfxCanvas from "../components/HitVfxCanvas";
 import SettingsModal from "../components/SettingsModal";
 import { ArrowLeft, Settings } from "lucide-react";
-import { LANE_KEYS, LANE_COLORS } from "../utils/chart";
+import { getLaneKeys, getLaneColors } from "../utils/chart";
 
 export default function GamePage() {
   const {
@@ -31,7 +31,11 @@ export default function GamePage() {
     processHoldRelease,
     setLaneActive,
     bpm,
+    keyMode,
   } = useGameStore();
+
+  const laneKeys = getLaneKeys(keyMode);
+  const laneColors = getLaneColors(keyMode);
 
   const { dimmer, globalOffset, autoPlay, setAutoPlay } = useConfigStore();
 
@@ -127,7 +131,8 @@ export default function GamePage() {
   return (
     <div
       className="bg-[#050510] flex flex-col overflow-hidden relative"
-      style={{ height: "100dvh" }}
+      style={{ height: "100dvh", touchAction: "none" }}
+      onTouchMove={(e) => { if (e.touches.length > 1) e.preventDefault(); }}
     >
       <GameEngine playerRef={playerRef} />
 
@@ -276,14 +281,14 @@ export default function GamePage() {
 
               {!autoPlay && (
                 <div className="flex gap-1.5 items-center">
-                  {LANE_KEYS.map((k, i) => (
+                  {laneKeys.map((k, i) => (
                     <div
                       key={i}
                       className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center text-[11px] sm:text-xs font-bold"
                       style={{
-                        borderColor: LANE_COLORS[i] + "55",
-                        color: LANE_COLORS[i],
-                        background: LANE_COLORS[i] + "11",
+                        borderColor: laneColors[i] + "55",
+                        color: laneColors[i],
+                        background: laneColors[i] + "11",
                       }}
                     >
                       {k}
@@ -292,7 +297,9 @@ export default function GamePage() {
                 </div>
               )}
               {!autoPlay && (
-                <p className="text-white/15 text-[10px] mt-2 tracking-widest">S · D · F · SP · J · K · L</p>
+                <p className="text-white/15 text-[10px] mt-2 tracking-widest">
+                  {laneKeys.join(" · ")}
+                </p>
               )}
             </div>
           )}
