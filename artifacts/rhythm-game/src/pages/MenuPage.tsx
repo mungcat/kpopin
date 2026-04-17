@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Clock,
   ChevronRight,
+  Shuffle,
 } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
@@ -218,6 +219,7 @@ export default function MenuPage() {
   const [loadingAll, setLoadingAll] = useState(false);
   const [communityError, setCommunityError] = useState(false);
   const [viewMode, setViewMode] = useState<"home" | "weekly-top" | "latest">("home");
+  const [randomSeed, setRandomSeed] = useState(() => Math.random());
   const fetchRef = useRef(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
 
@@ -443,6 +445,17 @@ export default function MenuPage() {
       : "#ef4444";
 
   const latestCharts = allCommunityCharts.slice(0, 3);
+
+  const randomPick = (() => {
+    if (allCommunityCharts.length === 0) return null;
+    const shownIds = new Set([
+      ...communityTopCharts.map((c) => c.id),
+      ...latestCharts.map((c) => c.id),
+    ]);
+    const pool = allCommunityCharts.filter((c) => !shownIds.has(c.id));
+    if (pool.length === 0) return null;
+    return pool[Math.floor(randomSeed * pool.length) % pool.length];
+  })();
 
   const weeklyTopAll = [...allCommunityCharts].sort((a, b) => {
     const week = getWeekKey();
@@ -715,6 +728,64 @@ export default function MenuPage() {
                   </button>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {randomPick && (
+          <section>
+            <div className="flex items-center gap-2 mb-3">
+              <Shuffle className="w-3.5 h-3.5 text-pink-400" />
+              <h2 className="text-white/70 text-xs font-bold tracking-widest uppercase">랜덤 추천</h2>
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                style={{ background: "rgba(236,72,153,0.15)", color: "#f472b6", border: "1px solid rgba(236,72,153,0.35)" }}
+              >
+                RANDOM
+              </span>
+              <button
+                onClick={() => setRandomSeed(Math.random())}
+                className="ml-auto flex items-center gap-1 text-white/25 hover:text-pink-400 text-[10px] transition-colors"
+                style={{ touchAction: "manipulation" }}
+                title="다른 곡 추천"
+              >
+                <Shuffle className="w-3 h-3" />
+                다른 곡
+              </button>
+            </div>
+            <div
+              className="relative rounded-2xl overflow-hidden cursor-pointer border border-white/8 hover:border-pink-400/40 transition-all duration-200 group"
+              style={{ background: "#0a0a1e" }}
+              onClick={() => startFromCommunityChart(randomPick)}
+            >
+              <div className="relative w-full" style={{ aspectRatio: "16/5" }}>
+                <img
+                  src={`https://img.youtube.com/vi/${randomPick.videoId}/mqdefault.jpg`}
+                  alt={randomPick.title}
+                  className="w-full h-full object-cover"
+                  style={{ filter: "brightness(0.35)" }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
+                <div className="absolute inset-0 flex items-center gap-4 px-5">
+                  <div
+                    className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center border border-pink-400/50 group-hover:bg-pink-400/20 transition-colors"
+                    style={{ background: "rgba(236,72,153,0.1)" }}
+                  >
+                    <Play className="w-4 h-4 text-pink-300 ml-0.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-white font-bold text-sm truncate leading-tight">{randomPick.title}</p>
+                    <p className="text-white/40 text-[11px] truncate">{randomPick.artist}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(0,245,255,0.1)", color: "#00f5ff", border: "1px solid rgba(0,245,255,0.2)" }}>
+                        {randomPick.keyMode}K
+                      </span>
+                      <span className="text-white/25 text-[10px]">BPM {randomPick.bpm}</span>
+                      <span className="text-white/25 text-[10px]">· {randomPick.noteCount}노트</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         )}
