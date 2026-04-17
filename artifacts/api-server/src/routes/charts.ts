@@ -14,6 +14,10 @@ function getWeekKey(): string {
   return `W${weekNum}`;
 }
 
+function weeklyScore(weeklyLikes: Record<string, number>, weeklyPlays: Record<string, number>, week: string): number {
+  return (weeklyLikes[week] ?? 0) * 5 + (weeklyPlays[week] ?? 0);
+}
+
 function toPublic(c: typeof chartsTable.$inferSelect) {
   return {
     id: c.id,
@@ -27,6 +31,8 @@ function toPublic(c: typeof chartsTable.$inferSelect) {
     publishedAt: Number(c.publishedAt),
     likes: c.likes,
     weeklyLikes: (c.weeklyLikes as Record<string, number>) ?? {},
+    plays: c.plays ?? 0,
+    weeklyPlays: (c.weeklyPlays as Record<string, number>) ?? {},
   };
 }
 
@@ -46,9 +52,9 @@ router.get("/charts/top", async (_req, res) => {
     const sorted = rows
       .map(toPublic)
       .sort((a, b) => {
-        const aLikes = a.weeklyLikes[week] ?? 0;
-        const bLikes = b.weeklyLikes[week] ?? 0;
-        if (bLikes !== aLikes) return bLikes - aLikes;
+        const aScore = weeklyScore(a.weeklyLikes, a.weeklyPlays, week);
+        const bScore = weeklyScore(b.weeklyLikes, b.weeklyPlays, week);
+        if (bScore !== aScore) return bScore - aScore;
         return b.publishedAt - a.publishedAt;
       })
       .slice(0, 3);
@@ -80,6 +86,8 @@ router.post("/charts", async (req, res) => {
         publishedAt: Date.now(),
         likes: 0,
         weeklyLikes: {},
+        plays: 0,
+        weeklyPlays: {},
       })
       .returning();
     res.status(201).json(toPublic(row));
@@ -110,11 +118,35 @@ router.post("/charts/:id/like", async (req, res) => {
   }
 });
 
+router.post("/charts/:id/play", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const [chart] = await db.select().from(chartsTable).where(eq(chartsTable.id, id));
+    if (!chart) {
+      res.status(404).json({ error: "Chart not found" });
+      return;
+    }
+    const week = getWeekKey();
+    const weeklyPlays = (chart.weeklyPlays as Record<string, number>) ?? {};
+    weeklyPlays[week] = (weeklyPlays[week] ?? 0) + 1;
+    const newPlays = (chart.plays ?? 0) + 1;
+    await db
+      .update(chartsTable)
+      .set({ plays: newPlays, weeklyPlays })
+      .where(eq(chartsTable.id, id));
+    res.json({ plays: newPlays });
+  } catch {
+    res.status(500).json({ error: "DB error" });
+  }
+});
+
 router.get("/og-image", async (_req, res) => {
   try {
     const week = getWeekKey();
     const rows = await db.select().from(chartsTable).orderBy(desc(chartsTable.publishedAt));
-    const top = rows.map(toPublic).sort((a, b) => (b.weeklyLikes[week] ?? 0) - (a.weeklyLikes[week] ?? 0))[0];
+    const top = rows.map(toPublic).sort((a, b) =>
+      weeklyScore(b.weeklyLikes, b.weeklyPlays, week) - weeklyScore(a.weeklyLikes, a.weeklyPlays, week)
+    )[0];
     const fallback = "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg";
     const imageUrl = top?.videoId
       ? `https://img.youtube.com/vi/${top.videoId}/maxresdefault.jpg`

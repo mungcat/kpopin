@@ -170,6 +170,8 @@ interface CommunityChart {
   publishedAt: number;
   likes: number;
   weeklyLikes: Record<string, number>;
+  plays: number;
+  weeklyPlays: Record<string, number>;
 }
 
 const API = "/api";
@@ -401,6 +403,7 @@ export default function MenuPage() {
       setCommunityChartId(chart.id);
       setCommunityShareUrl(chart.shareUrl);
       setMode("playing");
+      fetch(`${API}/charts/${chart.id}/play`, { method: "POST" }).catch(() => {});
     } catch {
       setError("채보를 불러오는 중 오류가 발생했습니다.");
     } finally {
@@ -459,12 +462,15 @@ export default function MenuPage() {
 
   const weeklyTopAll = [...allCommunityCharts].sort((a, b) => {
     const week = getWeekKey();
-    return (b.weeklyLikes?.[week] ?? 0) - (a.weeklyLikes?.[week] ?? 0);
+    const aScore = (a.weeklyLikes?.[week] ?? 0) * 5 + (a.weeklyPlays?.[week] ?? 0);
+    const bScore = (b.weeklyLikes?.[week] ?? 0) * 5 + (b.weeklyPlays?.[week] ?? 0);
+    return bScore - aScore;
   });
 
   const renderCommunityCard = (chart: CommunityChart, idx?: number, showMedal = false) => {
     const week = getWeekKey();
     const weekLikes = chart.weeklyLikes?.[week] ?? 0;
+    const totalPlays = chart.plays ?? 0;
     const medals = ["🥇", "🥈", "🥉"];
     return (
       <div
@@ -500,9 +506,15 @@ export default function MenuPage() {
               {chart.keyMode}K
             </span>
             <span className="text-white/30 text-[10px]">BPM {chart.bpm}</span>
-            <div className="ml-auto flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
-              <ThumbsUp className="w-2.5 h-2.5" />
-              {weekLikes}
+            <div className="ml-auto flex items-center gap-2">
+              <div className="flex items-center gap-0.5 text-white/30 text-[10px]">
+                <Play className="w-2.5 h-2.5" />
+                {totalPlays.toLocaleString()}
+              </div>
+              <div className="flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
+                <ThumbsUp className="w-2.5 h-2.5" />
+                {weekLikes}
+              </div>
             </div>
           </div>
         </div>

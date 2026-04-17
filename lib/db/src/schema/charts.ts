@@ -14,6 +14,8 @@ export const chartsTable = pgTable("charts", {
   publishedAt: bigint("published_at", { mode: "number" }).notNull(),
   likes: integer("likes").notNull().default(0),
   weeklyLikes: jsonb("weekly_likes").notNull().default({}),
+  plays: integer("plays").notNull().default(0),
+  weeklyPlays: jsonb("weekly_plays").notNull().default({}),
 });
 
 export const insertChartSchema = createInsertSchema(chartsTable).omit({ weeklyLikes: true }).extend({
