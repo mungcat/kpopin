@@ -218,7 +218,7 @@ export default function MenuPage() {
   const [allCommunityCharts, setAllCommunityCharts] = useState<CommunityChart[]>([]);
   const [loadingAll, setLoadingAll] = useState(false);
   const [communityError, setCommunityError] = useState(false);
-  const [viewMode, setViewMode] = useState<"home" | "weekly-top" | "latest">("home");
+  const [viewMode, setViewMode] = useState<"home" | "weekly-top" | "latest" | "my-charts">("home");
   const [randomSeed, setRandomSeed] = useState(() => Math.random());
   const fetchRef = useRef(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
@@ -536,22 +536,47 @@ export default function MenuPage() {
             <div className="flex items-center gap-2 min-w-0">
               {viewMode === "weekly-top" ? (
                 <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
+              ) : viewMode === "my-charts" ? (
+                <HandMetal className="w-4 h-4 text-violet-400 shrink-0" />
               ) : (
                 <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
               )}
               <h2 className="text-sm font-black tracking-widest text-white">
-                {viewMode === "weekly-top" ? "이주의 인기 채보" : "최신 채보"}
+                {viewMode === "weekly-top" ? "이주의 인기 채보" : viewMode === "my-charts" ? "내가 만든 채보" : "최신 채보"}
               </h2>
               {viewMode === "weekly-top" && (
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-1" style={{ background: "rgba(250,188,36,0.15)", color: "#fbbf24", border: "1px solid rgba(250,188,36,0.35)" }}>WEEKLY</span>
               )}
             </div>
             <span className="ml-auto text-white/20 text-[10px] shrink-0">
-              {viewMode === "weekly-top" ? `${weeklyTopAll.length}개` : `${allCommunityCharts.length}개`}
+              {viewMode === "weekly-top" ? `${weeklyTopAll.length}개` : viewMode === "my-charts" ? `${libraryEntries.length}개` : `${allCommunityCharts.length}개`}
             </span>
           </div>
 
-          {(viewMode === "weekly-top" ? loadingTop : loadingAll) ? (
+          {viewMode === "my-charts" ? (
+            libraryEntries.length === 0 ? (
+              <div className="text-center py-12 text-white/20 text-sm">아직 만든 채보가 없습니다</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {libraryEntries.map((entry) => (
+                  <SongCard
+                    key={entry.id}
+                    videoId={entry.videoId}
+                    title={entry.title || "제목 없음"}
+                    artist={entry.artist || "Unknown"}
+                    bpm={entry.bpm}
+                    color="#a855f7"
+                    highScore={entry.videoId ? loadHighScore(getSongId(entry.videoId)) : 0}
+                    hasChart={true}
+                    isHandmade={true}
+                    noteCount={entry.noteCount}
+                    onClick={() => startFromLibraryEntry(entry, "playing")}
+                    onEdit={() => startFromLibraryEntry(entry, "editor")}
+                  />
+                ))}
+              </div>
+            )
+          ) : (viewMode === "weekly-top" ? loadingTop : loadingAll) ? (
             <div className="flex items-center gap-2 text-white/30 text-xs py-10 justify-center">
               <Loader2 className="w-4 h-4 animate-spin" />
               불러오는 중...
@@ -803,10 +828,18 @@ export default function MenuPage() {
                   HANDMADE
                 </span>
               </div>
-              <span className="text-white/20 text-[10px]">{libraryEntries.length}개</span>
+              {libraryEntries.length > 1 && (
+                <button
+                  onClick={() => setViewMode("my-charts")}
+                  className="flex items-center gap-1 text-white/30 hover:text-violet-400 text-[10px] transition-colors"
+                  style={{ touchAction: "manipulation" }}
+                >
+                  더보기 <ChevronRight className="w-3 h-3" />
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {libraryEntries.slice(0, 6).map((entry) => (
+            <div className="grid grid-cols-1 gap-3">
+              {libraryEntries.slice(0, 1).map((entry) => (
                 <SongCard
                   key={entry.id}
                   videoId={entry.videoId}
