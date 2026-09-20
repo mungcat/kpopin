@@ -52,7 +52,20 @@ export function ensureSchema(): void {
       weekly_plays TEXT    NOT NULL DEFAULT '{}'
     );
   `);
-  db.exec(`CREATE INDEX IF NOT EXISTS charts_published_at_idx ON charts (published_at DESC);`);
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS charts_published_at_idx ON charts (published_at DESC);`,
+  );
+
+  // 좋아요/재생 중복 방지용 (IP+채보+종류+날짜 단위로 하루 1회)
+  db.exec(`
+        CREATE TABLE IF NOT EXISTS interactions (
+          ip       TEXT NOT NULL,
+          chart_id TEXT NOT NULL,
+          kind     TEXT NOT NULL,
+          day      TEXT NOT NULL,
+          PRIMARY KEY (ip, chart_id, kind, day)
+        );
+      `);
 }
 
 export interface ChartRow {
@@ -86,7 +99,9 @@ function mapRow(r: any): ChartRow {
   const parse = (v: unknown): Record<string, number> => {
     try {
       const parsed = JSON.parse(String(v ?? "{}"));
-      return parsed && typeof parsed === "object" ? (parsed as Record<string, number>) : {};
+      return parsed && typeof parsed === "object"
+        ? (parsed as Record<string, number>)
+        : {};
     } catch {
       return {};
     }
@@ -111,7 +126,9 @@ function mapRow(r: any): ChartRow {
 const SELECT_ALL = `SELECT * FROM charts`;
 
 export function listCharts(): ChartRow[] {
-  return (db.prepare(`${SELECT_ALL} ORDER BY published_at DESC`).all() as any[]).map(mapRow);
+  return (
+    db.prepare(`${SELECT_ALL} ORDER BY published_at DESC`).all() as any[]
+  ).map(mapRow);
 }
 
 export function getChart(id: string): ChartRow | null {
@@ -182,4 +199,25 @@ export function incrementCounter(
 
 export function getDbMeta(): { file: string; exists: boolean } {
   return { file: DB_FILE, exists: fs.existsSync(DB_FILE) };
+}
+
+/* ------------------------------------------------------------------ */
+/* 좋아요/재생 중복 방지 (IP + 채보 + 종류 + 날짜 단위로 하루 1회)      */
+/* ------------------------------------------------------------------ */
+
+export type InteractionKind = "like" | "play";
+
+/** 오늘 하루 처음 발생한 상호작용이면 true (중복이면 false) */
+export function bumpOncePerDay(
+  kind: InteractionKind,
+  ip: string,
+  chartId: string,
+  day: string,
+): boolean {
+  const info = db
+    .prepare(
+      `INSERT OR IGNORE INTO interactions (ip, chart_id, kind, day) VALUES (?, ?, ?, ?)`,
+    )
+    .run(ip, chartId, kind, day);
+  return Number(info.changes ?? 0) > 0;
 }

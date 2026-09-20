@@ -4,8 +4,11 @@ import {
   getChart,
   insertChart,
   incrementCounter,
+  bumpOncePerDay,
   type ChartRow,
 } from "@workspace/db";
+import { requireBetaCode, isHttpUrl } from "../middlewares/betaGate";
+import { rateLimit, clientIp } from "../middlewares/rateLimit";
 
 const router: IRouter = Router();
 
@@ -25,6 +28,11 @@ function weeklyScore(
   week: string,
 ): number {
   return (weeklyLikes[week] ?? 0) * 5 + (weeklyPlays[week] ?? 0);
+}
+
+/** 오늘 날짜 키 (중복 좋아요/재생 판정용, KST 기준) */
+function getDayKey(): string {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 /** DB row → API 응답 (기존 응답 스키마와 100% 동일하게 유지) */
@@ -71,45 +79,90 @@ router.get("/charts/top", (_req, res) => {
   }
 });
 
-router.post("/charts", (req, res) => {
-  const { title, artist, bpm, videoId, noteCount, keyMode, shareUrl } = req.body ?? {};
-  if (!title || !shareUrl) {
-    res.status(400).json({ error: "title and shareUrl are required" });
-    return;
-  }
-  try {
-    const row = insertChart({ title, artist, bpm, videoId, noteCount, keyMode, shareUrl });
-    res.status(201).json(toPublic(row));
-  } catch {
-    res.status(500).json({ error: "DB error" });
-  }
-});
+router.post(
+  "/charts",
+  requireBetaCode(),
+  rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "publish" }),
+  (req, res) => {
+    const { title, artist, bpm, videoId, noteCount, keyMode, shareUrl } = req.body ?? {};
+    const cleanTitle = typeof title === "string" ? title.trim() : "";
 
-router.post("/charts/:id/like", (req, res) => {
-  try {
-    const row = incrementCounter(req.params.id, "likes", getWeekKey());
-    if (!row) {
-      res.status(404).json({ error: "Chart not found" });
+    if (!cleanTitle || cleanTitle.length > 80) {
+      res.status(400).json({ error: "title(1~80자)은 필수입니다." });
       return;
     }
-    res.json({ likes: row.likes, weeklyLikes: row.weeklyLikes[getWeekKey()] ?? 0 });
-  } catch {
-    res.status(500).json({ error: "DB error" });
-  }
-});
-
-router.post("/charts/:id/play", (req, res) => {
-  try {
-    const row = incrementCounter(req.params.id, "plays", getWeekKey());
-    if (!row) {
-      res.status(404).json({ error: "Chart not found" });
+    if (!isHttpUrl(shareUrl)) {
+      res.status(400).json({ error: "shareUrl은 http(s) URL이어야 합니다." });
       return;
     }
-    res.json({ plays: row.plays });
-  } catch {
-    res.status(500).json({ error: "DB error" });
-  }
-});
+    try {
+      const row = insertChart({
+        title: cleanTitle,
+        artist,
+        bpm,
+        videoId,
+        noteCount,
+        keyMode,
+        shareUrl,
+      });
+      res.status(201).json(toPublic(row));
+    } catch {
+      res.status(500).json({ error: "DB error" });
+    }
+  },
+);
+
+router.post(
+  "/charts/:id/like",
+  rateLimit({ windowMs: 60_000, max: 60, keyPrefix: "like" }),
+  (req, res) => {
+    try {
+      const id = String(req.params.id);
+      const existing = getChart(id);
+      if (!existing) {
+        res.status(404).json({ error: "Chart not found" });
+        return;
+      }
+      // 같은 사람이 하루에 한 번만 반영 (중복 요청은 현재 값만 반환)
+      if (!bumpOncePerDay("like", clientIp(req), id, getDayKey())) {
+        res.json({
+          likes: existing.likes,
+          weeklyLikes: existing.weeklyLikes[getWeekKey()] ?? 0,
+          alreadyCounted: true,
+        });
+        return;
+      }
+      const row = incrementCounter(id, "likes", getWeekKey())!;
+      res.json({ likes: row.likes, weeklyLikes: row.weeklyLikes[getWeekKey()] ?? 0 });
+    } catch {
+      res.status(500).json({ error: "DB error" });
+    }
+  },
+);
+
+router.post(
+  "/charts/:id/play",
+  rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "play" }),
+  (req, res) => {
+    try {
+      const id = String(req.params.id);
+      const existing = getChart(id);
+      if (!existing) {
+        res.status(404).json({ error: "Chart not found" });
+        return;
+      }
+      // 재생수는 하루 1회만 증가 (같은 곡 반복 플레이로 순위가 조작되지 않도록)
+      if (!bumpOncePerDay("play", clientIp(req), id, getDayKey())) {
+        res.json({ plays: existing.plays, alreadyCounted: true });
+        return;
+      }
+      const row = incrementCounter(id, "plays", getWeekKey())!;
+      res.json({ plays: row.plays });
+    } catch {
+      res.status(500).json({ error: "DB error" });
+    }
+  },
+);
 
 router.get("/og-image", (_req, res) => {
   const fallback = "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg";
