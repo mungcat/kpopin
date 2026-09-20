@@ -1,24 +1,34 @@
 import { Router, type IRouter } from "express";
-import { db, chartsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import {
+  listCharts,
+  getChart,
+  insertChart,
+  incrementCounter,
+  type ChartRow,
+} from "@workspace/db";
 
 const router: IRouter = Router();
 
+/** 주차 키: 일요일 시작 기준 (기존 로직과 동일하게 유지) */
 function getWeekKey(): string {
   const now = new Date();
-  const dayOfWeek = now.getDay();
   const sunday = new Date(now);
-  sunday.setDate(now.getDate() - dayOfWeek);
+  sunday.setDate(now.getDate() - now.getDay());
   sunday.setHours(0, 0, 0, 0);
   const weekNum = Math.floor(sunday.getTime() / (7 * 24 * 60 * 60 * 1000));
   return `W${weekNum}`;
 }
 
-function weeklyScore(weeklyLikes: Record<string, number>, weeklyPlays: Record<string, number>, week: string): number {
+function weeklyScore(
+  weeklyLikes: Record<string, number>,
+  weeklyPlays: Record<string, number>,
+  week: string,
+): number {
   return (weeklyLikes[week] ?? 0) * 5 + (weeklyPlays[week] ?? 0);
 }
 
-function toPublic(c: typeof chartsTable.$inferSelect) {
+/** DB row → API 응답 (기존 응답 스키마와 100% 동일하게 유지) */
+function toPublic(c: ChartRow) {
   return {
     id: c.id,
     title: c.title,
@@ -28,29 +38,26 @@ function toPublic(c: typeof chartsTable.$inferSelect) {
     noteCount: c.noteCount,
     keyMode: c.keyMode,
     shareUrl: c.shareUrl,
-    publishedAt: Number(c.publishedAt),
+    publishedAt: c.publishedAt,
     likes: c.likes,
-    weeklyLikes: (c.weeklyLikes as Record<string, number>) ?? {},
-    plays: c.plays ?? 0,
-    weeklyPlays: (c.weeklyPlays as Record<string, number>) ?? {},
+    weeklyLikes: c.weeklyLikes,
+    plays: c.plays,
+    weeklyPlays: c.weeklyPlays,
   };
 }
 
-router.get("/charts", async (_req, res) => {
+router.get("/charts", (_req, res) => {
   try {
-    const rows = await db.select().from(chartsTable).orderBy(desc(chartsTable.publishedAt));
-    res.json(rows.map(toPublic));
+    res.json(listCharts().map(toPublic));
   } catch {
     res.status(500).json({ error: "DB error" });
   }
 });
 
-router.get("/charts/top", async (_req, res) => {
+router.get("/charts/top", (_req, res) => {
   try {
-    const rows = await db.select().from(chartsTable).orderBy(desc(chartsTable.publishedAt));
     const week = getWeekKey();
-    const sorted = rows
-      .map(toPublic)
+    const sorted = listCharts()
       .sort((a, b) => {
         const aScore = weeklyScore(a.weeklyLikes, a.weeklyPlays, week);
         const bScore = weeklyScore(b.weeklyLikes, b.weeklyPlays, week);
@@ -58,110 +65,80 @@ router.get("/charts/top", async (_req, res) => {
         return b.publishedAt - a.publishedAt;
       })
       .slice(0, 3);
-    res.json(sorted);
+    res.json(sorted.map(toPublic));
   } catch {
     res.status(500).json({ error: "DB error" });
   }
 });
 
-router.post("/charts", async (req, res) => {
-  const { title, artist, bpm, videoId, noteCount, keyMode, shareUrl } = req.body;
+router.post("/charts", (req, res) => {
+  const { title, artist, bpm, videoId, noteCount, keyMode, shareUrl } = req.body ?? {};
   if (!title || !shareUrl) {
     res.status(400).json({ error: "title and shareUrl are required" });
     return;
   }
   try {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const [row] = await db
-      .insert(chartsTable)
-      .values({
-        id,
-        title: String(title).slice(0, 80),
-        artist: String(artist || "Unknown").slice(0, 60),
-        bpm: Number(bpm) || 120,
-        videoId: videoId ? String(videoId).slice(0, 20) : null,
-        noteCount: Number(noteCount) || 0,
-        keyMode: keyMode === 5 ? 5 : 7,
-        shareUrl: String(shareUrl).slice(0, 8000),
-        publishedAt: Date.now(),
-        likes: 0,
-        weeklyLikes: {},
-        plays: 0,
-        weeklyPlays: {},
-      })
-      .returning();
+    const row = insertChart({ title, artist, bpm, videoId, noteCount, keyMode, shareUrl });
     res.status(201).json(toPublic(row));
   } catch {
     res.status(500).json({ error: "DB error" });
   }
 });
 
-router.post("/charts/:id/like", async (req, res) => {
-  const { id } = req.params;
+router.post("/charts/:id/like", (req, res) => {
   try {
-    const [chart] = await db.select().from(chartsTable).where(eq(chartsTable.id, id));
-    if (!chart) {
+    const row = incrementCounter(req.params.id, "likes", getWeekKey());
+    if (!row) {
       res.status(404).json({ error: "Chart not found" });
       return;
     }
-    const week = getWeekKey();
-    const weeklyLikes = (chart.weeklyLikes as Record<string, number>) ?? {};
-    weeklyLikes[week] = (weeklyLikes[week] ?? 0) + 1;
-    const newLikes = (chart.likes ?? 0) + 1;
-    await db
-      .update(chartsTable)
-      .set({ likes: newLikes, weeklyLikes })
-      .where(eq(chartsTable.id, id));
-    res.json({ likes: newLikes, weeklyLikes: weeklyLikes[week] });
+    res.json({ likes: row.likes, weeklyLikes: row.weeklyLikes[getWeekKey()] ?? 0 });
   } catch {
     res.status(500).json({ error: "DB error" });
   }
 });
 
-router.post("/charts/:id/play", async (req, res) => {
-  const { id } = req.params;
+router.post("/charts/:id/play", (req, res) => {
   try {
-    const [chart] = await db.select().from(chartsTable).where(eq(chartsTable.id, id));
-    if (!chart) {
+    const row = incrementCounter(req.params.id, "plays", getWeekKey());
+    if (!row) {
       res.status(404).json({ error: "Chart not found" });
       return;
     }
-    const week = getWeekKey();
-    const weeklyPlays = (chart.weeklyPlays as Record<string, number>) ?? {};
-    weeklyPlays[week] = (weeklyPlays[week] ?? 0) + 1;
-    const newPlays = (chart.plays ?? 0) + 1;
-    await db
-      .update(chartsTable)
-      .set({ plays: newPlays, weeklyPlays })
-      .where(eq(chartsTable.id, id));
-    res.json({ plays: newPlays });
+    res.json({ plays: row.plays });
   } catch {
     res.status(500).json({ error: "DB error" });
   }
 });
 
-router.get("/og-image", async (_req, res) => {
+router.get("/og-image", (_req, res) => {
+  const fallback = "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg";
   try {
     const week = getWeekKey();
-    const rows = await db.select().from(chartsTable).orderBy(desc(chartsTable.publishedAt));
-    const top = rows.map(toPublic).sort((a, b) =>
-      weeklyScore(b.weeklyLikes, b.weeklyPlays, week) - weeklyScore(a.weeklyLikes, a.weeklyPlays, week)
+    const top = listCharts().sort(
+      (a, b) =>
+        weeklyScore(b.weeklyLikes, b.weeklyPlays, week) -
+        weeklyScore(a.weeklyLikes, a.weeklyPlays, week),
     )[0];
-    const fallback = "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg";
-    const imageUrl = top?.videoId
-      ? `https://img.youtube.com/vi/${top.videoId}/maxresdefault.jpg`
-      : fallback;
-    res.redirect(302, imageUrl);
+    res.redirect(
+      302,
+      top?.videoId ? `https://img.youtube.com/vi/${top.videoId}/maxresdefault.jpg` : fallback,
+    );
   } catch {
-    res.redirect(302, "https://img.youtube.com/vi/jN104kieDsY/maxresdefault.jpg");
+    res.redirect(302, fallback);
   }
 });
 
 router.get("/share", (req, res) => {
-  const videoId = String(req.query.v || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
+  const videoId = String(req.query.v || "")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 20);
   const rawTitle = String(req.query.t || "BMS.tube").slice(0, 100);
 
-  const safeTitle = rawTitle.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const safeTitle = rawTitle
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
   const thumbnail = videoId
     ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
     : "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg";

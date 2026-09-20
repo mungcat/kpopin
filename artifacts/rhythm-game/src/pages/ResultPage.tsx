@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import { Trophy, RotateCcw, Home, ThumbsUp, Share2, Check } from "lucide-react";
 import { saveHighScore, loadHighScore, getSongId } from "../utils/storage";
+import { apiFetch } from "../utils/api";
 
-const API = "/api";
 const LIKED_KEY = "keybeat_liked_charts";
 
 function getLikedCharts(): Set<string> {
@@ -83,7 +83,7 @@ export default function ResultPage() {
     if (!communityChartId || liked || liking) return;
     setLiking(true);
     try {
-      const res = await fetch(`${API}/charts/${communityChartId}/like`, { method: "POST" });
+      const res = await apiFetch(`/charts/${communityChartId}/like`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         saveLikedChart(communityChartId);

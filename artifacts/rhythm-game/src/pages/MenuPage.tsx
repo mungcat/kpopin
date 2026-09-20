@@ -20,6 +20,7 @@ import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
 import { extractVideoId } from "../utils/youtube";
 import { generateDummyChart } from "../utils/chart";
+import { apiUrl, apiFetch } from "../utils/api";
 import { PRESET_SONGS } from "../data/presetSongs";
 import { loadEditorDraft, loadChart, loadHighScore, getSongId } from "../utils/storage";
 import { loadAllFromLibrary, fetchChartFromUrl, parseShareParam, type LibraryEntry } from "../utils/chartLibrary";
@@ -174,8 +175,6 @@ interface CommunityChart {
   weeklyPlays: Record<string, number>;
 }
 
-const API = "/api";
-
 function getWeekKey(): string {
   const now = new Date();
   const dayOfWeek = now.getDay();
@@ -267,8 +266,8 @@ export default function MenuPage() {
     setLoadingTop(true);
     setLoadingAll(true);
     Promise.all([
-      fetch(`${API}/charts/top`).then((r) => r.json()),
-      fetch(`${API}/charts`).then((r) => r.json()),
+      fetch(apiUrl("/charts/top")).then((r) => r.json()),
+      fetch(apiUrl("/charts")).then((r) => r.json()),
     ])
       .then(([top, all]) => {
         setCommunityTopCharts(Array.isArray(top) ? top : []);
@@ -403,7 +402,7 @@ export default function MenuPage() {
       setCommunityChartId(chart.id);
       setCommunityShareUrl(chart.shareUrl);
       setMode("playing");
-      fetch(`${API}/charts/${chart.id}/play`, { method: "POST" }).catch(() => {});
+      apiFetch(`/charts/${chart.id}/play`, { method: "POST" }).catch(() => {});
     } catch {
       setError("채보를 불러오는 중 오류가 발생했습니다.");
     } finally {

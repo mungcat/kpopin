@@ -2,50 +2,24 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
-const rawPort = process.env.PORT;
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
-const port = Number(rawPort);
+/**
+ * 로컬 개발 설정 (Local-First Beta)
+ * - PORT/BASE_PATH 는 선택값 (기본 5173 / "/") — 이전에는 없으면 즉시 throw 했음
+ * - Replit 전용 플러그인(cartographer/dev-banner/runtime-error-modal) 제거
+ * - 프록시 규칙은 "/api" 하나만 유지 (죽은 "/bms-api" rewrite 규칙 삭제)
+ */
+const port = Number(process.env.PORT ?? 5173);
+const basePath = process.env.BASE_PATH ?? "/";
+const API_TARGET = process.env.API_TARGET ?? "http://localhost:8080";
 
 if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
-}
-
-const basePath = process.env.BASE_PATH;
-
-if (!basePath) {
-  throw new Error(
-    "BASE_PATH environment variable is required but was not provided.",
-  );
+  throw new Error(`Invalid PORT value: "${process.env.PORT}"`);
 }
 
 export default defineConfig({
   base: basePath,
-  plugins: [
-    react(),
-    tailwindcss(),
-    runtimeErrorOverlay(),
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, ".."),
-            }),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
-  ],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
@@ -67,13 +41,9 @@ export default defineConfig({
       deny: ["**/.*"],
     },
     proxy: {
-      "/bms-api": {
-        target: "http://localhost:8080",
-        changeOrigin: true,
-        rewrite: (path: string) => path.replace(/^\/bms-api/, "/api"),
-      },
+      // 개발 모드 전용: /api → Express(8080)
       "/api": {
-        target: "http://localhost:8080",
+        target: API_TARGET,
         changeOrigin: true,
       },
     },
