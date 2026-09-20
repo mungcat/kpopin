@@ -63,6 +63,8 @@ export interface GameState {
   communityChartId: string | null;
   communityShareUrl: string | null;
 
+  editorMode: "record" | "edit";
+
   setYoutubeUrl: (url: string) => void;
   setVideoId: (id: string | null) => void;
   setVideoTitle: (title: string | null) => void;
@@ -70,6 +72,7 @@ export interface GameState {
   setStartOffset: (offset: number) => void;
   setKeyMode: (mode: 5 | 7) => void;
   setMode: (mode: GameMode) => void;
+  setEditorMode: (mode: "record" | "edit") => void;
   setChart: (chart: ChartNote[]) => void;
   setIsVideoReady: (ready: boolean) => void;
   setGameStarted: (started: boolean) => void;
@@ -86,9 +89,12 @@ export interface GameState {
   releaseHoldSilent: (lane: number) => void;
   addHoldTick: (lane: number, newLastTickTime: number) => void;
   addRecordedNote: (note: ChartNote) => void;
+  updateRecordedNote: (index: number, note: ChartNote) => void;
+  removeRecordedNote: (index: number) => void;
   clearRecordedNotes: () => void;
   setLaneActive: (lane: number, active: boolean) => void;
   removeJudgmentEvent: (id: string) => void;
+  changeOffset: (amount: number) => void;
   resetGame: () => void;
   retryFromResult: () => void;
   startTestPlay: () => void;
@@ -106,6 +112,7 @@ const EMPTY_HOLDS: Record<number, ActiveHoldData> = {};
 
 export const useGameStore = create<GameState>((set, get) => ({
   mode: "menu",
+  editorMode: "record",
   youtubeUrl: "",
   videoId: null,
   videoTitle: null,
@@ -139,6 +146,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setStartOffset: (offset) => set({ startOffset: offset }),
   setKeyMode: (mode) => set({ keyMode: mode, laneActive: Array(mode).fill(false) }),
   setMode: (mode) => set({ mode }),
+  setEditorMode: (editorMode) => set({ editorMode }),
   setChart: (chart) => set({ chart }),
   setIsVideoReady: (ready) => set({ isVideoReady: ready }),
   setGameStarted: (started) => set({ gameStarted: started }),
@@ -338,6 +346,22 @@ export const useGameStore = create<GameState>((set, get) => ({
       ),
     })),
 
+  updateRecordedNote: (index, note) =>
+    set((state) => {
+      const newNotes = [...state.recordedNotes];
+      newNotes[index] = note;
+      return {
+        recordedNotes: newNotes.sort((a, b) => a.time - b.time)
+      };
+    }),
+
+  removeRecordedNote: (index) =>
+    set((state) => {
+      const newNotes = [...state.recordedNotes];
+      newNotes.splice(index, 1);
+      return { recordedNotes: newNotes };
+    }),
+
   clearRecordedNotes: () => set({ recordedNotes: [] }),
 
   setLaneActive: (lane, active) =>
@@ -351,6 +375,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   removeJudgmentEvent: (id) =>
     set((state) => ({
       judgmentEvents: state.judgmentEvents.filter((e) => e.id !== id),
+    })),
+
+  changeOffset: (amount) =>
+    set((state) => ({
+      startOffset: state.startOffset + amount,
     })),
 
   resetGame: () =>
@@ -378,6 +407,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       communityShareUrl: null,
       startOffset: 0,
       bpm: 120,
+      editorMode: "record",
     }),
 
   retryFromResult: () =>

@@ -118,15 +118,15 @@ export default function GamePage() {
 
   return (
     <div
-      className="bg-[#050510] flex flex-col overflow-hidden relative"
+      className="bg-[#050510] flex flex-col lg:flex-row overflow-hidden relative"
       style={{ height: "100dvh", touchAction: "none" }}
       onTouchMove={(e) => { if (e.touches.length > 1) e.preventDefault(); }}
     >
       <GameEngine playerRef={playerRef} />
 
       {videoId && (
-        <div className="absolute inset-0 pointer-events-none z-0">
-          <div className="w-full h-full" style={{ opacity: videoOpacity }}>
+        <div className="absolute inset-0 pointer-events-none z-0 lg:static lg:flex-1 lg:flex lg:flex-col lg:items-center lg:justify-center lg:bg-black/40 lg:border-r lg:border-white/5 lg:p-4">
+          <div className="w-full h-full lg:w-full lg:h-auto lg:aspect-video lg:rounded-2xl lg:overflow-hidden lg:shadow-2xl lg:shadow-cyan-500/10 lg:max-w-4xl" style={{ opacity: videoOpacity }}>
             <YouTube
               videoId={videoId}
               opts={{
@@ -143,15 +143,34 @@ export default function GamePage() {
               }}
               onReady={onReady}
               onError={onError}
-              className="w-full h-full"
+              className="w-full h-full lg:aspect-video"
               style={{ width: "100%", height: "100%" }}
             />
           </div>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050510]/60 via-transparent to-[#050510]/75" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#050510]/60 via-transparent to-[#050510]/75 lg:hidden" />
+          
+          {/* Desktop Left Panel Info */}
+          <div className="hidden lg:flex flex-col items-center mt-8 pointer-events-auto w-full max-w-4xl px-4">
+            <h1 className="text-2xl font-black text-white/90 text-center mb-2">{videoTitle || "Unknown Track"}</h1>
+            <div className="flex items-center gap-4 text-white/50 text-sm font-medium">
+              <span>BPM {bpm}</span>
+              <span>{keyMode}K MODE</span>
+              {autoPlay && <span className="text-violet-400">AUTO PLAY ON</span>}
+            </div>
+            
+            <div className="mt-12 text-center text-white/30 text-xs tracking-widest leading-relaxed">
+              <p className="mb-2">KEYBOARD CONTROLS</p>
+              <div className="flex gap-2 justify-center mb-1">
+                {getLaneKeys(keyMode).map(k => (
+                  <kbd key={k} className="px-2 py-1 bg-white/5 rounded border border-white/10 uppercase">{k}</kbd>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col" style={{ height: "100dvh" }}>
+      <div className="relative z-10 flex flex-col lg:w-[480px] xl:w-[540px] shrink-0 lg:bg-[#050510]" style={{ height: "100dvh" }}>
         <div className="flex items-center justify-between px-3 py-2 bg-black/50 backdrop-blur-sm border-b border-white/5 shrink-0">
           <button
             onClick={handleBack}

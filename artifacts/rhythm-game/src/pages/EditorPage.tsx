@@ -5,6 +5,7 @@ import { useGameStore } from "../store/gameStore";
 import { useConfigStore } from "../store/configStore";
 import GameEngine from "../components/GameEngine";
 import NoteCanvas from "../components/NoteCanvas";
+import TimelineEditor from "../components/TimelineEditor";
 import SettingsModal from "../components/SettingsModal";
 import ChartLibraryModal from "../components/ChartLibraryModal";
 import {
@@ -63,6 +64,9 @@ export default function EditorPage() {
     setLaneActive,
     keyMode,
     setKeyMode,
+    editorMode,
+    setEditorMode,
+    changeOffset,
   } = useGameStore();
 
   const { scrollSpeed } = useConfigStore();
@@ -71,6 +75,9 @@ export default function EditorPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastTimeRef = useRef(0);
   const touchPressRef = useRef<Map<number, { wallStart: number; videoTime: number }>>(new Map());
+  const tapTimesRef = useRef<number[]>([]);
+  const lastMetronomeTimeRef = useRef(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showJson, setShowJson] = useState(false);
@@ -87,6 +94,7 @@ export default function EditorPage() {
   const [artistInput, setArtistInput] = useState("");
   const [changeVideoInput, setChangeVideoInput] = useState("");
   const [showInfoEdit, setShowInfoEdit] = useState(false);
+  const [metronomeEnabled, setMetronomeEnabled] = useState(false);
 
   useEffect(() => {
     if (!videoId) {
@@ -154,6 +162,54 @@ export default function EditorPage() {
     playerRef.current?.pauseVideo();
   }, [setGameStarted]);
 
+  const playMetronomeTick = useCallback(() => {
+    if (!audioContextRef.current) {
+      try {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      } catch {
+        return;
+      }
+    }
+
+    const ctx = audioContextRef.current;
+    if (ctx.state === "suspended") {
+      ctx.resume();
+    }
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.frequency.value = 800; // 800Hz 톤
+    osc.type = "sine";
+
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }, []);
+
+  const handleTapTempo = useCallback(() => {
+    const now = performance.now();
+    tapTimesRef.current.push(now);
+    tapTimesRef.current = tapTimesRef.current.filter((t) => now - t < 5000).slice(-8);
+    if (tapTimesRef.current.length >= 2) {
+      const diffs = [];
+      for (let i = 1; i < tapTimesRef.current.length; i++) {
+        diffs.push(tapTimesRef.current[i] - tapTimesRef.current[i - 1]);
+      }
+      const avgDiff = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      const newBpm = Math.round(60000 / avgDiff);
+      if (newBpm >= 40 && newBpm <= 300) {
+        setBpm(newBpm);
+      }
+    }
+  }, [setBpm]);
+
   const handleSyncStart = useCallback(async () => {
     const t = await getCurrentTime();
     setStartOffset(parseFloat(t.toFixed(3)));
@@ -190,6 +246,33 @@ export default function EditorPage() {
       addRecordedNote({ time: press.videoTime, key: laneIndex + 1 });
     }
   }, [gameStarted, setLaneActive, addRecordedNote, bpm]);
+
+  // 메트로놈 Tick 재생 useEffect
+  useEffect(() => {
+    if (!metronomeEnabled || !gameStarted || bpm <= 0) return;
+
+    const beatInterval = (60 / bpm) * 1000; // ms 단위
+    const checkInterval = 50; // 50ms마다 체크
+
+    const interval = setInterval(async () => {
+      const currentTime = await getCurrentTime();
+      const timeSinceOffset = (currentTime - startOffset) * 1000; // ms 단위
+
+      // 현재 시간이 offset 이후인지 확인
+      if (timeSinceOffset < 0) return;
+
+      // 마지막 Tick 이후 경과 시간
+      const timeSinceLastTick = timeSinceOffset - lastMetronomeTimeRef.current;
+
+      // beatInterval에 가까워지면 Tick 재생
+      if (timeSinceLastTick >= beatInterval - checkInterval) {
+        playMetronomeTick();
+        lastMetronomeTimeRef.current = timeSinceOffset;
+      }
+    }, checkInterval);
+
+    return () => clearInterval(interval);
+  }, [metronomeEnabled, gameStarted, bpm, startOffset, getCurrentTime, playMetronomeTick]);
 
   const handleClear = useCallback(() => {
     if (confirm("모든 노트를 삭제할까요?")) {
@@ -362,8 +445,10 @@ export default function EditorPage() {
     >
       <GameEngine playerRef={playerRef} />
 
-      <div className="relative z-10 flex flex-col" style={{ height: "100dvh" }}>
-        <div className="px-3 py-2 bg-black/60 backdrop-blur-sm border-b border-white/8 shrink-0">
+      <div className="relative z-10 flex flex-col lg:flex-row w-full" style={{ height: "100dvh" }}>
+        {/* Left Panel */}
+        <div className="flex flex-col lg:w-[400px] xl:w-[480px] shrink-0 lg:border-r lg:border-white/5 bg-[#0a0a15] z-20 overflow-y-auto">
+          <div className="px-3 py-2 bg-black/60 backdrop-blur-sm border-b border-white/8 shrink-0">
           <div className="flex items-center gap-2">
             <button onClick={handleBack} className="text-white/40 hover:text-white/80 transition-colors shrink-0">
               <ArrowLeft className="w-4 h-4" />
@@ -468,21 +553,57 @@ export default function EditorPage() {
                 type="number"
                 value={bpm}
                 onChange={(e) => setBpm(Math.max(40, Math.min(300, parseInt(e.target.value) || 120)))}
-                className="w-12 bg-transparent text-white font-bold text-sm text-right focus:outline-none"
+                className="w-10 bg-transparent text-white font-bold text-sm text-right focus:outline-none"
               />
+              <button
+                onClick={handleTapTempo}
+                className="ml-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white/70 text-[10px] font-bold transition-colors"
+                title="여러 번 눌러 BPM 측정"
+              >
+                TAP
+              </button>
+              <button
+                onClick={() => setMetronomeEnabled(!metronomeEnabled)}
+                className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                  metronomeEnabled
+                    ? "bg-green-500/30 text-green-300 border border-green-500/50"
+                    : "bg-white/10 hover:bg-white/20 text-white/70 border border-white/20"
+                }`}
+                title="메트로놈 Tick 소리 켜기/끄기"
+              >
+                {metronomeEnabled ? "♪" : "♪"}
+              </button>
             </div>
 
-            <button
-              onClick={handleSyncStart}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all ${
-                syncFlash
-                  ? "bg-green-500/25 border-green-400 text-green-300"
-                  : "bg-white/5 border-white/10 text-white/45 hover:text-white hover:border-white/20"
-              }`}
-            >
-              <Crosshair className="w-3 h-3" />
-              {syncFlash ? `${startOffset.toFixed(2)}s ✓` : "Sync"}
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={handleSyncStart}
+                className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+                  syncFlash
+                    ? "bg-green-500/25 border-green-400 text-green-300"
+                    : "bg-white/5 border-white/10 text-white/45 hover:text-white hover:border-white/20"
+                }`}
+              >
+                <Crosshair className="w-3 h-3" />
+                {syncFlash ? `${startOffset.toFixed(3)}s ✓` : "Sync"}
+              </button>
+              <div className="flex flex-col gap-0.5">
+                <button
+                  onClick={() => changeOffset(0.01)}
+                  className="px-1.5 py-0 rounded bg-white/5 hover:bg-white/15 text-white/50 text-[8px] leading-tight"
+                  title="오프셋 +10ms"
+                >
+                  +10ms
+                </button>
+                <button
+                  onClick={() => changeOffset(-0.01)}
+                  className="px-1.5 py-0 rounded bg-white/5 hover:bg-white/15 text-white/50 text-[8px] leading-tight"
+                  title="오프셋 -10ms"
+                >
+                  -10ms
+                </button>
+              </div>
+            </div>
 
             <div className="flex rounded-lg overflow-hidden border border-white/10 shrink-0">
               {([5, 7] as const).map((k) => (
@@ -508,25 +629,54 @@ export default function EditorPage() {
               ))}
             </div>
 
-            <div className="flex-1" />
-
-            {!gameStarted ? (
+            <div className="flex rounded-lg overflow-hidden border border-white/10 shrink-0 ml-1">
               <button
-                onClick={handleStartRecording}
-                disabled={!isVideoReady}
-                className="flex items-center gap-1.5 bg-red-600/25 border border-red-500/45 text-red-300 hover:text-red-200 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 transition-colors"
+                onClick={() => setEditorMode("record")}
+                className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  editorMode === "record"
+                    ? "bg-red-500/25 text-red-300"
+                    : "bg-transparent text-white/35 hover:text-white/70"
+                }`}
               >
-                <Play className="w-3.5 h-3.5" />
                 REC
               </button>
-            ) : (
               <button
-                onClick={handleStopRecording}
-                className="flex items-center gap-1.5 bg-red-600/55 border border-red-400 text-white px-3 py-1.5 rounded-lg text-xs font-bold animate-pulse"
+                onClick={() => {
+                  setEditorMode("edit");
+                  setGameStarted(false);
+                  playerRef.current?.pauseVideo();
+                }}
+                className={`px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  editorMode === "edit"
+                    ? "bg-violet-500/25 text-violet-300"
+                    : "bg-transparent text-white/35 hover:text-white/70"
+                }`}
               >
-                <Square className="w-3.5 h-3.5" />
-                STOP
+                EDIT
               </button>
+            </div>
+
+            <div className="flex-1" />
+
+            {editorMode === "record" && (
+              !gameStarted ? (
+                <button
+                  onClick={handleStartRecording}
+                  disabled={!isVideoReady}
+                  className="flex items-center gap-1.5 bg-red-600/25 border border-red-500/45 text-red-300 hover:text-red-200 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40 transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  REC
+                </button>
+              ) : (
+                <button
+                  onClick={handleStopRecording}
+                  className="flex items-center gap-1.5 bg-red-600/55 border border-red-400 text-white px-3 py-1.5 rounded-lg text-xs font-bold animate-pulse"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  STOP
+                </button>
+              )
             )}
           </div>
 
@@ -647,6 +797,19 @@ export default function EditorPage() {
           </div>
         )}
 
+        <div className="hidden lg:flex flex-col items-center mt-auto mb-10 px-6 opacity-30 pointer-events-none">
+          <div className="text-center text-xs tracking-widest leading-relaxed">
+            <p className="mb-2 font-bold">KEYBOARD SHORTCUTS</p>
+            <p>SPACE : Play / Pause</p>
+            <p>{getLaneKeys(keyMode).join(" · ")} : Note placement</p>
+          </div>
+        </div>
+
+        </div> {/* End Left Panel */}
+
+        {/* Right Panel */}
+        <div className="flex-1 flex flex-col relative min-w-0 bg-black/40 h-full">
+
         <div className="shrink-0 px-3 pt-2 pb-1">
           <div className="flex gap-1">
             {getLaneKeys(keyMode).map((key, i) => {
@@ -675,7 +838,11 @@ export default function EditorPage() {
         </div>
 
         <div className="flex-1 relative min-h-0">
-          <NoteCanvas />
+          {editorMode === "edit" ? (
+            <TimelineEditor playerRef={playerRef} />
+          ) : (
+            <NoteCanvas />
+          )}
         </div>
 
         {gameStarted && (
@@ -684,6 +851,7 @@ export default function EditorPage() {
             녹음 중 — 짧게 탭 = 일반 노트 · 길게 누르기 = 롱노트
           </div>
         )}
+        </div> {/* End Right Panel */}
       </div>
 
       {showJson && (

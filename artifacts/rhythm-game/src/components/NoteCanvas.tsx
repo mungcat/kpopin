@@ -100,8 +100,11 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     ctx.setLineDash([]);
 
     if (gameStarted && bpm > 0) {
-      const beatInterval = 60 / bpm;
+      const beatInterval = 60 / bpm; // 1/4 박자 간격 (4분음표)
+      const halfBeatInterval = beatInterval / 2; // 1/8 박자 간격 (8분음표)
       const origin = startOffset;
+
+      // 1/4 박자 라인 그리기
       const beatsBeforeOrigin = Math.floor((currentTime - origin) / beatInterval);
       const firstBeat = origin + beatsBeforeOrigin * beatInterval;
 
@@ -116,26 +119,53 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
 
         const beatIndex = Math.round((beatTime - origin) / beatInterval);
         const isMeasure = beatIndex % 4 === 0;
-        const isHalf = beatIndex % 2 === 0;
 
         if (isMeasure) {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-          ctx.lineWidth = 1.5;
+          // 마디 라인 (1마디 = 4박자)
+          ctx.strokeStyle = "rgba(100, 200, 255, 0.35)";
+          ctx.lineWidth = 2;
           ctx.setLineDash([]);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+          ctx.fillStyle = "rgba(100, 200, 255, 0.25)";
           ctx.font = "bold 9px monospace";
           ctx.textAlign = "right";
           const measureNum = Math.floor(beatIndex / 4) + 1;
           ctx.fillText(`M${measureNum}`, W - 4, lineY - 3);
-        } else if (isHalf) {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
-          ctx.lineWidth = 1;
-          ctx.setLineDash([4, 6]);
         } else {
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+          // 1/4 박자 라인 (4분음표)
+          ctx.strokeStyle = "rgba(100, 200, 255, 0.20)";
           ctx.lineWidth = 1;
-          ctx.setLineDash([2, 8]);
+          ctx.setLineDash([]);
         }
+
+        ctx.beginPath();
+        ctx.moveTo(0, lineY);
+        ctx.lineTo(W, lineY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 1/8 박자 라인 그리기 (8분음표)
+      const halfBeatsBeforeOrigin = Math.floor((currentTime - origin) / halfBeatInterval);
+      const firstHalfBeat = origin + halfBeatsBeforeOrigin * halfBeatInterval;
+
+      for (
+        let halfBeatTime = firstHalfBeat;
+        halfBeatTime <= currentTime + effectiveNoteFallTime + halfBeatInterval;
+        halfBeatTime += halfBeatInterval
+      ) {
+        const timeDiff = halfBeatTime - currentTime;
+        if (timeDiff < 0 || timeDiff > effectiveNoteFallTime) continue;
+
+        // 1/4 박자 라인과 겹치지 않도록 필터링
+        const distToBeat = Math.abs((halfBeatTime - origin) % beatInterval - beatInterval / 2);
+        if (distToBeat < 0.001) continue; // 1/4 박자 라인과 겹치는 경우 스킵
+
+        const lineY = (1 - timeDiff / effectiveNoteFallTime) * playH;
+
+        // 1/8 박자 라인 (8분음표) - 더 어두운 색상
+        ctx.strokeStyle = "rgba(200, 100, 255, 0.15)";
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([2, 4]);
 
         ctx.beginPath();
         ctx.moveTo(0, lineY);
@@ -150,7 +180,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       if ((note.duration ?? 0) <= 0) continue;
       const laneIndex = note.key - 1;
       const x = laneIndex * laneW;
-      const color = LANE_COLORS[laneIndex];
+      const color = LANE_COLORS[laneIndex] || "#ffffff";
 
       const timeDiff = note.time - currentTime;
       const progress = 1 - timeDiff / effectiveNoteFallTime;
@@ -227,7 +257,7 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
 
       if (noteY < -NOTE_HEIGHT || noteY > H) continue;
 
-      const color = LANE_COLORS[laneIndex];
+      const color = LANE_COLORS[laneIndex] || "#ffffff";
       const isHold = (note.duration ?? 0) > 0;
 
       ctx.shadowColor = color;

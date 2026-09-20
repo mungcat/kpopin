@@ -123,11 +123,13 @@ export default function App() {
   }
 
   return (
-    <div className="dark">
-      {mode === "menu" && <MenuPage />}
-      {mode === "playing" && <GamePage />}
-      {mode === "editor" && <EditorPage />}
-      {mode === "result" && <ResultPage />}
+    <div className="dark flex justify-center w-full min-h-[100dvh] bg-[#050510]">
+      <div className="w-full h-full sm:max-w-[480px] lg:max-w-none">
+        {mode === "menu" && <MenuPage />}
+        {mode === "playing" && <GamePage />}
+        {mode === "editor" && <EditorPage />}
+        {mode === "result" && <ResultPage />}
+      </div>
     </div>
   );
 }

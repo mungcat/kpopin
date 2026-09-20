@@ -106,13 +106,13 @@ export function generateDummyChart(durationSeconds = 120, keyMode: 5 | 7 = 7): C
   return notes.sort((a, b) => a.time - b.time);
 }
 
-export const LANE_KEYS = ["S", "D", "F", "SP", "J", "K", "L"];
-export const LANE_KEY_CODES = ["KeyS", "KeyD", "KeyF", "Space", "KeyJ", "KeyK", "KeyL"];
+export const LANE_KEYS = ["A", "S", "D", "SP", "L", ";", "'"];
+export const LANE_KEY_CODES = ["KeyA", "KeyS", "KeyD", "Space", "KeyL", "Semicolon", "Quote"];
 export const LANE_COLORS = ["#00f5ff", "#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7", "#00f5ff"];
 export const LANE_COLORS_DIM = ["#00f5ff44", "#a855f744", "#00f5ff44", "#ffffff44", "#00f5ff44", "#a855f744", "#00f5ff44"];
 
-export const LANE_KEYS_5K = ["D", "F", "SP", "J", "K"];
-export const LANE_KEY_CODES_5K = ["KeyD", "KeyF", "Space", "KeyJ", "KeyK"];
+export const LANE_KEYS_5K = ["S", "D", "SP", "L", ";"];
+export const LANE_KEY_CODES_5K = ["KeyS", "KeyD", "Space", "KeyL", "Semicolon"];
 export const LANE_COLORS_5K = ["#a855f7", "#00f5ff", "#ffffff", "#00f5ff", "#a855f7"];
 export const LANE_COLORS_DIM_5K = ["#a855f744", "#00f5ff44", "#ffffff44", "#00f5ff44", "#a855f744"];
 
