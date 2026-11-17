@@ -1,31 +1,37 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#150a1e" />
 
-    <title>BMS.tube — 유튜브 리듬게임 🎶</title>
-    <meta name="description" content="유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임. 채보를 직접 만들고 친구와 공유해보세요!" />
+    <title>K-pop'in — Where K-pop is Poppin'! 🎶</title>
+    <meta name="description" content="Tap the rhythm, feel the K-pop. A 5K/7K browser rhythm game played over YouTube videos — build your own charts and share them with friends!" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="BMS.tube" />
-    <meta property="og:title" content="BMS.tube — 유튜브 리듬게임 🎶" />
-    <meta property="og:description" content="유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임. 채보를 직접 만들고 친구와 공유해보세요!" />
+    <meta property="og:site_name" content="K-pop'in" />
+    <meta property="og:title" content="K-pop'in — Where K-pop is Poppin'! 🎶" />
+    <meta property="og:description" content="Tap the rhythm, feel the K-pop. 유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임 — 채보를 직접 만들고 공유해보세요!" />
     <meta property="og:image" content="/api/og-image" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="720" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BMS.tube — 유튜브 리듬게임 🎶" />
-    <meta name="twitter:description" content="유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임. 채보를 직접 만들고 친구와 공유해보세요!" />
+    <meta name="twitter:title" content="K-pop'in — Where K-pop is Poppin'! 🎶" />
+    <meta name="twitter:description" content="Tap the rhythm, feel the K-pop. 유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임 — 채보를 직접 만들고 공유해보세요!" />
     <meta name="twitter:image" content="/api/og-image" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+    <!-- ⚡ 폰트는 **화면 그리기를 막지 않게** 비동기로 받는다 (2026-11-17 종호님 "로딩 느려졌다"):
+         리브랜딩 때 폰트가 1종 → 3종·13굵기(Noto Sans KR 포함)로 늘어 CSS 가 92KB(디코드)가 됐고,
+         그게 rel=stylesheet 로 렌더를 막아 첫 화면이 실측 **+180ms**(폰 4G·4Mbps) 늦어졌다.
+         media=print 로 낮은 우선순위로 받고, 로드가 끝나면 all 로 바꿔 적용한다(폰트 모양은 그대로). -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Outfit:wght@500;700;800;900&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Outfit:wght@500;700;800;900&display=swap"></noscript>
     <style>
       * { -webkit-tap-highlight-color: transparent; }
       html, body { overscroll-behavior: none; }
