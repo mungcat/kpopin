@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useGameStore } from "../store/gameStore";
 
 const JUDGMENT_COLORS = {
-  perfect: "#00f5ff",
+  perfect: "#ff5fa2",
   great: "#a855f7",
   miss: "#ff4455",
 };
@@ -20,7 +21,14 @@ function isMilestone(n: number) {
 }
 
 export default function JudgmentDisplay() {
-  const { judgmentEvents, combo, removeJudgmentEvent, gameStarted } = useGameStore();
+  const { judgmentEvents, combo, removeJudgmentEvent, gameStarted } = useGameStore(
+    useShallow((s) => ({
+      judgmentEvents: s.judgmentEvents,
+      combo: s.combo,
+      removeJudgmentEvent: s.removeJudgmentEvent,
+      gameStarted: s.gameStarted,
+    })),
+  );
   const latestJudgment = gameStarted ? judgmentEvents[judgmentEvents.length - 1] : undefined;
 
   const prevComboRef = useRef(combo);
@@ -59,7 +67,7 @@ export default function JudgmentDisplay() {
       : combo >= 25
       ? "#a855f7"
       : combo >= 10
-      ? "#00f5ff"
+      ? "#ff5fa2"
       : "rgba(255,255,255,0.9)";
 
   const comboGlow =
@@ -70,7 +78,7 @@ export default function JudgmentDisplay() {
       : combo >= 25
       ? "0 0 20px #a855f7, 0 0 40px #a855f788"
       : combo >= 10
-      ? "0 0 15px #00f5ff, 0 0 30px #00f5ff66"
+      ? "0 0 15px #ff5fa2, 0 0 30px #ff5fa266"
       : "0 0 8px rgba(255,255,255,0.5)";
 
   return (

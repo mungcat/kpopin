@@ -11,25 +11,53 @@
   --color-primary-foreground: hsl(var(--primary-foreground));
 
   --font-sans: var(--app-font-sans);
+  --font-display: var(--app-font-display);
   --font-mono: var(--app-font-mono);
 }
 
 :root {
-  --background: 232 50% 4%;
-  --foreground: 0 0% 95%;
-  --border: 240 10% 20%;
-  --primary: 186 100% 50%;
-  --primary-foreground: 232 50% 4%;
-  --app-font-sans: 'Inter', system-ui, sans-serif;
+  /* K-pop'in 포토카드 팔레트 (2026-09 리브랜딩) */
+  --background: 273 50% 8%;        /* 플럼 블랙 #150A1E */
+  --foreground: 320 40% 97%;
+  --border: 285 18% 24%;
+  --primary: 335 100% 69%;         /* 핫핑크 #FF5FA2 */
+  --primary-foreground: 273 50% 8%;
+  /* ⚠️ 한글 폴백(Noto Sans KR)을 넣어야 영어/한국어 전환 시 폰트가 튀지 않는다.
+     구글폰트는 unicode-range 서브셋이라 **영어만 쓰면 한글 폰트는 내려받지 않는다**(비용 0). */
+  --app-font-sans: 'Inter', 'Noto Sans KR', system-ui, sans-serif;
+  --app-font-display: 'Outfit', 'Inter', 'Noto Sans KR', system-ui, sans-serif;
   --app-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  --kp-pink: #ff5fa2;
+  --kp-pink-soft: #ffd1e8;
+  --kp-lav: #b98cff;
+  --kp-cream: #fff6fb;
+  --kp-gold: #ffd79a;
 }
 
 .dark {
-  --background: 232 50% 4%;
-  --foreground: 0 0% 95%;
-  --border: 240 10% 20%;
-  --primary: 186 100% 50%;
-  --primary-foreground: 232 50% 4%;
+  --background: 273 50% 8%;
+  --foreground: 320 40% 97%;
+  --border: 285 18% 24%;
+  --primary: 335 100% 69%;
+  --primary-foreground: 273 50% 8%;
+}
+
+/*
+ * 🖼️ 세로(Shorts) 영상 썸네일 "꽉 채우기" (2026-10)
+ * 유튜브 16:9 썸네일은 세로 영상을 가운데 31.6%만 선명하게 두고 좌우를 블러로 채운다
+ * → 이 배율(1/0.3164 ≈ 3.16)로 가운데를 확대하면 좌우 블러가 화면 밖으로 나가고 꽉 찬다.
+ * ⚠️ Tailwind 임의값 클래스(`scale-[3.16]`)는 스캐너가 소스에서 못 찾으면 생성되지 않는다
+ *    (2026-10 실제로 겪음) → 평범한 CSS 규칙으로 고정한다.
+ */
+.kp-thumb-vertical {
+  /* 배율·세로 기준점은 곡마다 다르다 → 발행 시점에 계산한 값을 CSS 변수로 주입한다
+     (--kp-s = 크롭 배율, --kp-ty = transform-origin Y%. 기본값 = 가운데보다 살짝 위) */
+  transform: scale(var(--kp-s, 1.43));
+  transform-origin: center var(--kp-ty, 23%);
+}
+.group:hover .kp-thumb-vertical {
+  transform: scale(calc(var(--kp-s, 3.16) * 1.05));
 }
 
 @layer base {
@@ -56,6 +84,13 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* 포토카드 감성: 플럼 배경 + 핑크/라벤더/골드 글로우 */
+    background-image:
+      radial-gradient(1100px 560px at 12% -8%, rgba(255, 95, 162, 0.18), transparent 62%),
+      radial-gradient(900px 520px at 92% 4%, rgba(185, 140, 255, 0.16), transparent 62%),
+      radial-gradient(760px 420px at 50% 108%, rgba(255, 215, 154, 0.08), transparent 60%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
     overflow: hidden;
     min-height: 100vh;
     min-height: 100dvh;
@@ -222,4 +257,123 @@
 @keyframes pulse-text {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.45; }
+}
+
+/* ═══════════════════════════════════════════════════
+   K-pop'in 포토카드 감성 (2026-09 리브랜딩 B안)
+   ═══════════════════════════════════════════════════ */
+
+/* 워드마크 — 핑크→라벤더→골드 파스텔 그라디언트 */
+.kp-wordmark {
+  font-family: var(--app-font-display);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: linear-gradient(100deg, var(--kp-pink-soft) 0%, var(--kp-pink) 28%, var(--kp-lav) 62%, var(--kp-gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 22px rgba(255, 95, 162, 0.28);
+}
+
+/* 글리터(반짝임) — 부모에 상대 위치 필요 */
+.kp-glitter::before,
+.kp-glitter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(2px 2px at 8% 12%, rgba(255, 255, 255, 0.95), transparent 60%),
+    radial-gradient(1.6px 1.6px at 23% 44%, rgba(255, 209, 232, 0.9), transparent 60%),
+    radial-gradient(2.2px 2.2px at 41% 8%, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1.4px 1.4px at 57% 33%, rgba(185, 140, 255, 0.95), transparent 60%),
+    radial-gradient(2px 2px at 72% 17%, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(1.6px 1.6px at 86% 52%, rgba(255, 215, 154, 0.95), transparent 60%),
+    radial-gradient(1.8px 1.8px at 33% 76%, rgba(255, 209, 232, 0.8), transparent 60%),
+    radial-gradient(1.4px 1.4px at 66% 71%, rgba(255, 255, 255, 0.75), transparent 60%);
+  animation: kp-twinkle 4.2s ease-in-out infinite;
+  will-change: opacity;
+}
+.kp-glitter::after {
+  transform: translate(26px, 34px) scale(0.85);
+  animation-delay: -2.1s;
+  opacity: 0.75;
+}
+@keyframes kp-twinkle {
+  0%, 100% { opacity: 0.3; }
+  50%      { opacity: 0.95; }
+}
+
+/* 포토카드 프레임 — 그라디언트 테두리 + 유리 질감 */
+.kp-photocard {
+  position: relative;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)) padding-box,
+    linear-gradient(135deg, rgba(255, 95, 162, 0.7), rgba(185, 140, 255, 0.6) 48%, rgba(255, 215, 154, 0.55)) border-box;
+  box-shadow: 0 10px 34px rgba(255, 95, 162, 0.14), 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* 광택 스윕(포토카드 특유의 비침) */
+.kp-sheen { overflow: hidden; }
+.kp-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -50% -20%;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.17) 50%, transparent 58%);
+  transform: translateX(-70%);
+  animation: kp-sheen 6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes kp-sheen {
+  0%, 62%  { transform: translateX(-70%); }
+  88%, 100% { transform: translateX(70%); }
+}
+
+/* ⚡ 피버 모드 연출 (FeverOverlay) — 노트를 가리지 않는 "가장자리" 연출만 남긴다.
+   ⚠️ 큰 그라디언트의 transform 애니메이션·box-shadow 글로우·파티클은 프레임을 밀어내서 제거했다
+   (2026-10 사용자 신고: "쿨밤이 너무 화려해서 노트를 놓치고 프레임이 밀려 싱크가 밀린다").
+   여기 남은 애니메이션은 전부 opacity/transform 만 사용한다(합성기 처리). */
+@keyframes kp-fever-vignette {
+  0%   { opacity: 0; }
+  14%  { opacity: 0.5; }
+  55%  { opacity: 0.28; }
+  100% { opacity: 0; }
+}
+@keyframes kp-fever-ring {
+  0%   { transform: translate(-50%, -50%) scale(0.22); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+}
+@keyframes kp-fever-text {
+  0%   { transform: scale(0.55); opacity: 0; }
+  20%  { transform: scale(1.06); opacity: 0.95; }
+  70%  { transform: scale(1); opacity: 0.95; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+/* 배지: 중앙정렬은 부모 flex 가 하고, 애니메이션은 scale 만 건드린다(Tailwind translate 와 충돌 방지) */
+@keyframes kp-fever-badge {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.07); }
+}
+
+/* 🏆 랭킹 등록: 내 행 하이라이트 + "짜잔" 팝 (2026-10-24 리뉴얼) */
+.kp-rank-row {
+  border-color: rgba(255, 95, 162, 0.55);
+  background: linear-gradient(90deg, rgba(255, 95, 162, 0.18), rgba(168, 85, 247, 0.14));
+}
+@keyframes kp-rank-pop {
+  0%   { transform: scale(0.92); box-shadow: 0 0 0 rgba(255, 95, 162, 0); }
+  45%  { transform: scale(1.045); box-shadow: 0 0 28px rgba(255, 95, 162, 0.6); }
+  100% { transform: scale(1); box-shadow: 0 0 16px rgba(255, 95, 162, 0.28); }
+}
+/* ⚠️ 헤드리스 크롬은 prefers-reduced-motion: reduce 를 보고한다 → 연출 검증 시 matchMedia 를 덮어쓸 것 */
+@media (prefers-reduced-motion: no-preference) {
+  .kp-rank-pop { animation: kp-rank-pop 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+
+/* 💬 인기차트 등록 안내 말풍선 — 살짝 떠오르며 나타난다 (2026-11-21) */
+@keyframes kpTipIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }

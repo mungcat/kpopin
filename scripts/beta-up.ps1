@@ -1,7 +1,7 @@
 ﻿# ============================================================
 #  BMS.tube — 베타 서버 시작 (단일 포트 + 터널)
 #  사용:  powershell -ExecutionPolicy Bypass -File scripts\beta-up.ps1
-#         (초대코드 지정)  ... -Code bmsbeta-9x4q
+#         (초대코드 지정)  ... -Code bmsbeta-XXXX
 #         (재빌드 생략)    ... -SkipBuild
 #
 #  ⚠ 구현 노트: Start-Process -RedirectStandardOutput 은 PowerShell 5.1에서
@@ -38,7 +38,12 @@ if (-not (Test-Path $envFile)) {
 $lines = Get-Content $envFile
 $lines = $lines | ForEach-Object {
   if ($_ -match '^PORT=') { "PORT=$Port" }
-  elseif ($Code -ne "" -and $_ -match '^BETA_INVITE_CODE=') { "BETA_INVITE_CODE=$Code" }
+  elseif ($Code -ne "" -and $_ -match '^BETA_INVITE_CODE=') {
+    # ⚠️ 기존 코드를 지우지 않고 **추가**한다 — BETA_INVITE_CODE는 쉼표로 여러 개를 허용한다
+    #    (예: bmsbeta-XXXX,betacode2). 예전엔 -Code 로 덮어써서 다른 코드가 조용히 사라졌다.
+    $existing = ($_ -replace '^BETA_INVITE_CODE=', '').Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
+    if ($existing -contains $Code) { $_ } else { "BETA_INVITE_CODE=$((@($existing) + $Code) -join ',')" }
+  }
   else { $_ }
 }
 Set-Content -Path $envFile -Value $lines -Encoding UTF8
@@ -103,8 +108,17 @@ $publicUrl = ""
 $useTailscale = $false
 $cf = Join-Path $root ".tools\cloudflared.exe"
 
+$tsExe = "C:\Program Files\Tailscale\tailscale.exe"
+if (-not (Test-Path $tsExe)) { $tsExe = "tailscale" }
+
 if ($Tunnel -eq "tailscale") { $useTailscale = $true }
-elseif ($Tunnel -eq "auto") { $useTailscale = -not (Test-Path $cf) }
+elseif ($Tunnel -eq "auto") {
+  # ✅ 고정 주소 우선: Tailscale Funnel(재시작해도 주소 안 바뀜) → 없으면 cloudflared(주소 바뀜) → none
+  $useTailscale = (Test-Path "C:\Program Files\Tailscale\tailscale.exe")
+  if (-not $useTailscale) {
+    Write-Warn2 "Tailscale 미설치 → cloudflared 퀵터널 사용(주소가 매번 바뀝니다)"
+  }
+}
 
 if ($Tunnel -eq "none") {
   Write-Warn2 "터널 생략 — 로컬 전용"
@@ -113,8 +127,24 @@ if ($Tunnel -eq "none") {
   if (-not (Test-Path $ts)) { $ts = "tailscale" }
   Write-Step "Tailscale Funnel 시작..."
   & $ts funnel --bg --https=443 "http://127.0.0.1:$Port" | Out-Host
-  $dns = (& $ts status --json | ConvertFrom-Json).Self.DNSName
-  $publicUrl = "https://$($dns.TrimEnd('.'))"
+  # ⚠️ 2026-11-15 실측: `tailscale status --json` 은 계정 DisplayName 의 비ASCII 가 깨져
+  #    ConvertFrom-Json 이 ArgumentException 으로 죽는다 → 자동 재시작(beta-up)이 통째로 실패하고
+  #    서버가 죽은 채 방치됐다(워치독이 50분 뒤 복구). 파싱은 관대하게: try/catch → 정규식 → 이전 주소 재사용.
+  $dns = ""
+  try { $dns = ((& $ts status --json | Out-String) | ConvertFrom-Json).Self.DNSName } catch { $dns = "" }
+  if (-not $dns) {
+    try { $dns = [regex]::Match((& $ts status --json | Out-String), '"DNSName"\s*:\s*"([^"]+)"').Groups[1].Value } catch { $dns = "" }
+  }
+  if ($dns) {
+    $publicUrl = "https://$($dns.TrimEnd('.'))"
+  } else {
+    $prevFile = Join-Path $logDir "current-url.txt"
+    if (Test-Path $prevFile) {
+      $prevUrl = (Get-Content $prevFile -Raw).Trim()
+      if ($prevUrl -match 'ts\.net') { $publicUrl = $prevUrl }
+    }
+    Write-Warn2 "DNSName 파싱 실패 → 주소 유지: $publicUrl"
+  }
 } else {
   Write-Step "Cloudflare 터널 시작..."
   $cfLog = Join-Path $logDir "cloudflared.log"
@@ -141,11 +171,15 @@ if ($Tunnel -eq "none") {
 
 # ---------- 5. 결과 ----------
 $codeInfo = (Select-String -Path $envFile -Pattern '^BETA_INVITE_CODE=(.*)$').Matches.Groups[1].Value
+# ⚠️ 2026-11-20 수정: 코드가 여러 개면 **첫 번째 하나만** 링크에 넣는다.
+#   예전엔 쉼표로 전부 붙여(`?code=a,b`) 출력했는데, 그 링크로 들어온 사람은
+#   "a,b" 가 통째로 저장돼 **발행이 403 으로 거부**됐다(실측 확인: 채널 프로필 링크가 이 형태면 모든 시청자가 발행 불가).
+$inviteCode = ($codeInfo -split ',')[0].Trim()
 if ($publicUrl -ne "") {
   $publicUrl | Set-Content (Join-Path $logDir "current-url.txt")
   Write-Host ""
   Write-Ok "외부 접속 주소 : $publicUrl"
-  if ($codeInfo) { Write-Ok "초대 링크       : $publicUrl/?code=$codeInfo" }
+  if ($inviteCode) { Write-Ok "초대 링크       : $publicUrl/?code=$inviteCode" }
   Write-Host "  로컬 접속       : http://localhost:$Port"
   Write-Host "  (터널 재시작 시 주소가 바뀔 수 있습니다)"
 } else {

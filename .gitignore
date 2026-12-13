@@ -53,6 +53,11 @@ Thumbs.db
 .env.local
 
 # local sqlite db (Phase 1: local-first beta)
-data/*.db
-data/*.db-wal
-data/*.db-shm
+# runtime data (SQLite DB, 발행 채보 JSON, 관리목록, 백업본) — 전부 리포 제외
+# 이전/백업은 scripts/backup-db.mjs 로 내보내 새 호스트에 풀어놓는다.
+data/
+
+# runtime artifacts (로그/백업/터널 바이너리 — 커밋 대상 아님)
+logs/
+backups/
+.tools/

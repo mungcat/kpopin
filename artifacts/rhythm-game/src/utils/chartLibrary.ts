@@ -1,4 +1,5 @@
 import type { ChartNote } from "../store/gameStore";
+import { sanitizeBreaks, sanitizeTransplantRange } from "./chart";   // 🐢 Phase 5 — 간주 구간 검증 · ♻️ 이식 구간
 
 export interface LibraryEntry {
   id: string;
@@ -101,6 +102,10 @@ export interface ParsedShareChart {
   startOffset: number;
   keyMode: 5 | 7;
   notes: ChartNote[];
+  /** 🐢 간주(브레이킹) 구간 `[[t0,t1],...]` — Phase 5 (없으면 빈 배열) */
+  breaks: [number, number][];
+  /** ♻️ 이식 구간 `[lo,hi]` — 기존 발행 채보에서 복사해 온 범위 (없으면 null) */
+  transplantRange: [number, number] | null;
 }
 
 export function generateShareParam(entry: LibraryEntry): string {
@@ -148,6 +153,10 @@ export function parseShareParam(param: string): ParsedShareChart | null {
           typeof (n as ChartNote).time === "number" &&
           typeof (n as ChartNote).key === "number"
       ),
+      breaks: sanitizeBreaks(payload.breaks),   // 🐢 Phase 5
+      transplantRange:
+        sanitizeTransplantRange(payload.transplantRange) ??
+        sanitizeTransplantRange(payload.transplant?.region_dst),   // ♻️ 이식 구간
     };
   } catch {
     return null;
@@ -183,6 +192,11 @@ export async function fetchChartFromUrl(url: string): Promise<ParsedShareChart |
           : 0,
       keyMode: payload.keyMode === 5 || payload.km === 5 ? 5 : 7,
       notes,
+      breaks: sanitizeBreaks(payload.breaks),   // 🐢 Phase 5 — 서버 채보(/pub/autochart/*.json)의 간주 구간
+      // ♻️ 이식 구간 — 서버 JSON 은 `transplant.region_dst`, 편집본은 `transplantRange`
+      transplantRange:
+        sanitizeTransplantRange(payload.transplantRange) ??
+        sanitizeTransplantRange(payload.transplant?.region_dst),
     };
   } catch {
     return null;

@@ -15,7 +15,7 @@ export const PRESET_SONGS: PresetSong[] = [
     title: "NIGHT DANCER",
     artist: "imase",
     bpm: 130,
-    color: "#00f5ff",
+    color: "#ff5fa2",
     accentColor: "#0ea5e9",
   },
   {

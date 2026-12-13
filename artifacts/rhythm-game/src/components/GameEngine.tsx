@@ -901,6 +901,10 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     const laneKeyCodes = resolveLaneKeyCodes(keyMode, laneKeyMap);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return; // 키 자동 반복으로 같은 레인이 연타 판정되는 것 방지
+      // ⌨️ 입력창(닉네임·랭킹 ID·제목·초대코드 등)에서는 게임 키를 가로채지 않는다.
+      //    실측(2026-12-13): preventDefault 때문에 a/s/d/j/k/l 이 입력되지 않았다.
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
       const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
 
@@ -941,6 +945,8 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      const elU = e.target as HTMLElement | null;
+      if (elU && (elU.tagName === "INPUT" || elU.tagName === "TEXTAREA" || elU.tagName === "SELECT" || elU.isContentEditable)) return;
       const laneIndex = laneKeyCodes.indexOf(e.code);
       if (laneIndex === -1) return;
 

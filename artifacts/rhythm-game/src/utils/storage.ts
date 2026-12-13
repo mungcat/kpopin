@@ -56,6 +56,62 @@ export function deleteChart(songId: string): void {
   remove(`chart_${songId}`);
 }
 
+/** 편집 진입 시의 '원본' 채보 JSON — '원본으로 초기화'와 덮어쓰기 방지에 쓴다 */
+export function saveEditSource(songId: string, json: string): void {
+  write(`editsrc_${songId}`, json);
+}
+
+export function loadEditSource(songId: string): string | null {
+  return read<string>(`editsrc_${songId}`);
+}
+
+/** 이번 세션에서 '이전 편집본을 이어서 열었음' 표시 (안내 배너용) */
+export function markEditResumed(songId: string): void {
+  try {
+    sessionStorage.setItem(key(`resumed_${songId}`), "1");
+  } catch {}
+}
+
+export function isEditResumed(songId: string): boolean {
+  try {
+    return sessionStorage.getItem(key(`resumed_${songId}`)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearEditResumed(songId: string): void {
+  try {
+    sessionStorage.removeItem(key(`resumed_${songId}`));
+  } catch {}
+}
+
+/**
+ * 🚫 '이어서 편집' 안내 배너 **영구 닫기** (2026-11-08 종호님 제보:
+ *   *"이거 뜨면 원본으로 돌아가기 있는데 지금 작업 유지 버튼 있어서 선택하면 경고창 없어지게 해,
+ *     계속 떠있음"*) — 사용자가 '지금 작업 유지'를 고르면 **다시는 안 뜨게** localStorage 에 기억한다
+ *   (탭을 새로 열거나 다음 날에도 유지). 편집본 자체는 그대로 보존된다.
+ */
+export function dismissEditResumed(songId: string): void {
+  try {
+    localStorage.setItem(key(`resumeDismissed_${songId}`), "1");
+  } catch {}
+}
+
+export function isEditResumedDismissed(songId: string): boolean {
+  try {
+    return localStorage.getItem(key(`resumeDismissed_${songId}`)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearEditResumedDismissed(songId: string): void {
+  try {
+    localStorage.removeItem(key(`resumeDismissed_${songId}`));
+  } catch {}
+}
+
 export function saveHighScore(songId: string, score: number): void {
   const current = loadHighScore(songId);
   if (score > current) {

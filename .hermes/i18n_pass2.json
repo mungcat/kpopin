@@ -1,0 +1,68 @@
+{
+ "[kpopin:edit] 편집본 보존 실패 → 원본으로 진행": [
+  "App.tsx"
+ ],
+ "지금 로드된 번들 해시 (배포본과 다르면 캐시된 옛 버전)": [
+  "App.tsx"
+ ],
+ "배포중": [
+  "components/ManageListView.tsx"
+ ],
+ "운영중": [
+  "components/ManageListView.tsx"
+ ],
+ "목록 실패: ${d.error ?? r.status}": [
+  "components/ManageListView.tsx"
+ ],
+ "네트워크 오류: ${e?.message ?? e}": [
+  "components/ManageListView.tsx"
+ ],
+ "완료 ✅": [
+  "components/ManageListView.tsx"
+ ],
+ "실패 ⚠️": [
+  "components/ManageListView.tsx"
+ ],
+ "변형": [
+  "components/ManageListView.tsx"
+ ],
+ "재생성 실패: ${d.error ?? r.status}": [
+  "components/ManageListView.tsx"
+ ],
+ "처리 중…": [
+  "components/ManageListView.tsx"
+ ],
+ "실패: ${d.error ?? r.status}": [
+  "components/ManageListView.tsx"
+ ],
+ "동기화 중…": [
+  "components/ManageListView.tsx"
+ ],
+ "스캔 ${d.scanned} · 추가 ${d.added} · 정리 ${d.removed}": [
+  "components/ManageListView.tsx"
+ ],
+ "동기화 실패": [
+  "components/ManageListView.tsx"
+ ],
+ "정합 ${med}ms · ${pct}%": [
+  "components/ManageListView.tsx"
+ ],
+ "최신순": [
+  "components/PlaylistView.tsx"
+ ],
+ "인기순": [
+  "components/PlaylistView.tsx"
+ ],
+ "노트 많은 순": [
+  "components/PlaylistView.tsx"
+ ],
+ "BPM 순": [
+  "components/PlaylistView.tsx"
+ ],
+ "제목 순": [
+  "components/PlaylistView.tsx"
+ ],
+ "한국어": [
+  "components/SettingsModal.tsx"
+ ]
+}

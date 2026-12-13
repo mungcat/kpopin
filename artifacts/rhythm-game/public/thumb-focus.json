@@ -1,0 +1,1474 @@
+{
+ "generatedAt": "2026-12-13T11:01:38",
+ "map": {
+  "DzVKyiGLNrw": {
+   "s": 3.16,
+   "focal": 0.2477,
+   "ty": 0.1309
+  },
+  "VHoDEaW5i5M": {
+   "s": 3.16,
+   "focal": 0.4381,
+   "ty": 0.4094
+  },
+  "kAntuOrfDS8": {
+   "s": 3.16,
+   "focal": 0.6004,
+   "ty": 0.6469
+  },
+  "yeoThW4vpu8": {
+   "s": 3.16,
+   "focal": 0.3941,
+   "ty": 0.3451
+  },
+  "l8ZWk7nMq8k": {
+   "s": 3.16,
+   "focal": 0.3899,
+   "ty": 0.3389
+  },
+  "kY6t5cEVBxo": {
+   "s": 3.16,
+   "focal": 0.3377,
+   "ty": 0.2625
+  },
+  "3zqkLsITKA0": {
+   "s": 3.16,
+   "focal": 0.2031,
+   "ty": 0.0656
+  },
+  "CrKQxXFhO_0": {
+   "s": 3.16,
+   "focal": 0.4459,
+   "ty": 0.4208
+  },
+  "HV_lIHl0rgE": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "oTlTgsKw-hQ": {
+   "s": 3.16,
+   "focal": 0.3517,
+   "ty": 0.283
+  },
+  "lIW3VSyY9HE": {
+   "s": 3.16,
+   "focal": 0.2785,
+   "ty": 0.176
+  },
+  "HGN-O_0KSc8": {
+   "s": 3.16,
+   "focal": 0.3619,
+   "ty": 0.2979
+  },
+  "zdbkSqf6M3A": {
+   "s": 3.16,
+   "focal": 0.3191,
+   "ty": 0.2354
+  },
+  "SdiavqMST-A": {
+   "s": 3.16,
+   "focal": 0.162,
+   "ty": 0.0055
+  },
+  "1noaDd1kRIM": {
+   "s": 3.16,
+   "focal": 0.3521,
+   "ty": 0.2837
+  },
+  "PWBgiqpOQqo": {
+   "s": 3.16,
+   "focal": 0.3324,
+   "ty": 0.2548
+  },
+  "rOtQKsMTZQc": {
+   "s": 3.16,
+   "focal": 0.3121,
+   "ty": 0.2251
+  },
+  "gbfd5APpr0k": {
+   "s": 3.16,
+   "focal": 0.3364,
+   "ty": 0.2607
+  },
+  "n5tl_mGcv1c": {
+   "s": 3.16,
+   "focal": 0.5056,
+   "ty": 0.5082
+  },
+  "r42ZZHRIFbo": {
+   "s": 3.16,
+   "focal": 0.3348,
+   "ty": 0.2584
+  },
+  "M8nh2n39_hM": {
+   "s": 3.16,
+   "focal": 0.502,
+   "ty": 0.5029
+  },
+  "YK6Cjf2__ro": {
+   "s": 3.16,
+   "focal": 0.2976,
+   "ty": 0.204
+  },
+  "WXiUlf4iCKc": {
+   "s": 3.16,
+   "focal": 0.2501,
+   "ty": 0.1344
+  },
+  "_FQU_QBNv9s": {
+   "s": 3.16,
+   "focal": 0.3413,
+   "ty": 0.2679
+  },
+  "WtNXXPb41RY": {
+   "s": 3.16,
+   "focal": 0.3275,
+   "ty": 0.2477
+  },
+  "vBPIDiyafO0": {
+   "s": 3.16,
+   "focal": 0.3479,
+   "ty": 0.2775
+  },
+  "Ue9BmciiWWY": {
+   "s": 3.16,
+   "focal": 0.3623,
+   "ty": 0.2986
+  },
+  "fdzjbm-fa9I": {
+   "s": 3.16,
+   "focal": 0.447,
+   "ty": 0.4224
+  },
+  "-Ncjr6ItRuY": {
+   "s": 3.16,
+   "focal": 0.3571,
+   "ty": 0.2909
+  },
+  "xeDmF6FJAL8": {
+   "s": 3.16,
+   "focal": 0.2222,
+   "ty": 0.0936
+  },
+  "PuOPhO0Bgi4": {
+   "s": 3.16,
+   "focal": 0.4184,
+   "ty": 0.3807
+  },
+  "ZJ5kOVV7REg": {
+   "s": 3.16,
+   "focal": 0.3728,
+   "ty": 0.3139
+  },
+  "MAhxFfhXO5k": {
+   "s": 3.16,
+   "focal": 0.3308,
+   "ty": 0.2525
+  },
+  "t39VB5CfJSw": {
+   "s": 3.16,
+   "focal": 0.2916,
+   "ty": 0.195
+  },
+  "cqAUznmrWDY": {
+   "s": 3.16,
+   "focal": 0.3077,
+   "ty": 0.2187
+  },
+  "OuO-UlmUDv8": {
+   "s": 3.16,
+   "focal": 0.345,
+   "ty": 0.2733
+  },
+  "okVHgIyT5qk": {
+   "s": 3.16,
+   "focal": 0.3627,
+   "ty": 0.2991
+  },
+  "XaCS5wPDEL4": {
+   "s": 3.16,
+   "focal": 0.3457,
+   "ty": 0.2743
+  },
+  "yt7yZ5FyOGI": {
+   "s": 3.16,
+   "focal": 0.3707,
+   "ty": 0.3109
+  },
+  "24CkWBcaeI4": {
+   "s": 1.78,
+   "focal": 0.2809,
+   "ty": 0.0
+  },
+  "TgKlFMBKrg8": {
+   "s": 3.16,
+   "focal": 0.5115,
+   "ty": 0.5169
+  },
+  "HF484qtKHT0": {
+   "s": 3.16,
+   "focal": 0.4023,
+   "ty": 0.3571
+  },
+  "eGbL8to3zts": {
+   "s": 3.16,
+   "focal": 0.6858,
+   "ty": 0.7719
+  },
+  "pLIjKmitDFg": {
+   "s": 3.16,
+   "focal": 0.5019,
+   "ty": 0.5028
+  },
+  "y3u83XZUXRo": {
+   "s": 3.16,
+   "focal": 0.5179,
+   "ty": 0.5262
+  },
+  "wTAwE5kk-bQ": {
+   "s": 3.16,
+   "focal": 0.396,
+   "ty": 0.3479
+  },
+  "7t7lKsQqMuU": {
+   "s": 3.16,
+   "focal": 0.34,
+   "ty": 0.266
+  },
+  "3K-urYfvzIA": {
+   "s": 3.16,
+   "focal": 0.3645,
+   "ty": 0.3018
+  },
+  "n9V3Tu5v6Ss": {
+   "s": 3.16,
+   "focal": 0.4363,
+   "ty": 0.4067
+  },
+  "PWXFsmkwuas": {
+   "s": 3.82,
+   "focal": 0.3694,
+   "ty": 0.3231
+  },
+  "hZMkmJ_oWgc": {
+   "s": 3.16,
+   "focal": 0.3626,
+   "ty": 0.299
+  },
+  "qfLhjRjMxAw": {
+   "s": 3.16,
+   "focal": 0.2161,
+   "ty": 0.0846
+  },
+  "wHkXnfRnrmw": {
+   "s": 3.16,
+   "focal": 0.4053,
+   "ty": 0.3614
+  },
+  "_pGwmxnpaEE": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "inQTwLdoZS4": {
+   "s": 3.16,
+   "focal": 0.3429,
+   "ty": 0.2701
+  },
+  "9NemB8QaoMQ": {
+   "s": 3.16,
+   "focal": 0.4101,
+   "ty": 0.3684
+  },
+  "2tMoVwiuTxs": {
+   "s": 3.16,
+   "focal": 0.5264,
+   "ty": 0.5386
+  },
+  "gzqyIXQ6ANU": {
+   "s": 3.16,
+   "focal": 0.1601,
+   "ty": 0.0027
+  },
+  "c8GsOELYw7Q": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "F32EgChL-6Y": {
+   "s": 1.78,
+   "focal": 0.35,
+   "ty": 0.1577
+  },
+  "Yfc8TqNlMNs": {
+   "s": 3.16,
+   "focal": 0.3386,
+   "ty": 0.2639
+  },
+  "xv-8enYMtP8": {
+   "s": 3.16,
+   "focal": 0.6531,
+   "ty": 0.724
+  },
+  "Pq2olUVxUfo": {
+   "s": 3.16,
+   "focal": 0.3579,
+   "ty": 0.2921
+  },
+  "XsMieAzr7FI": {
+   "s": 3.16,
+   "focal": 0.5639,
+   "ty": 0.5934
+  },
+  "tf8XEIyuRB0": {
+   "s": 3.16,
+   "focal": 0.4598,
+   "ty": 0.4412
+  },
+  "-ge2f-OJVZs": {
+   "s": 3.16,
+   "focal": 0.3548,
+   "ty": 0.2876
+  },
+  "DDl3CIfo1g4": {
+   "s": 3.16,
+   "focal": 0.3246,
+   "ty": 0.2434
+  },
+  "lDJrRqhhoIE": {
+   "s": 3.16,
+   "focal": 0.1709,
+   "ty": 0.0185
+  },
+  "Uz7YPjoNp9M": {
+   "s": 3.16,
+   "focal": 0.2245,
+   "ty": 0.0969
+  },
+  "bInDxI8uh2U": {
+   "s": 3.16,
+   "focal": 0.3629,
+   "ty": 0.2995
+  },
+  "tATRLqGIcPQ": {
+   "s": 3.16,
+   "focal": 0.3659,
+   "ty": 0.3038
+  },
+  "_tnmvQX-ZSk": {
+   "s": 3.16,
+   "focal": 0.3571,
+   "ty": 0.291
+  },
+  "PIU3Xw3kLD8": {
+   "s": 3.16,
+   "focal": 0.3953,
+   "ty": 0.3468
+  },
+  "asFnTgUcHVU": {
+   "s": 3.16,
+   "focal": 0.4027,
+   "ty": 0.3577
+  },
+  "9whhYNtCPbo": {
+   "s": 3.16,
+   "focal": 0.286,
+   "ty": 0.1869
+  },
+  "FRwvuxtnmFc": {
+   "s": 3.16,
+   "focal": 0.3075,
+   "ty": 0.2183
+  },
+  "Nmu8BZU7Rz0": {
+   "s": 3.16,
+   "focal": 0.2019,
+   "ty": 0.0639
+  },
+  "WXw_fqfnBn8": {
+   "s": 3.16,
+   "focal": 0.3856,
+   "ty": 0.3327
+  },
+  "h_Bck4QUxdI": {
+   "s": 3.16,
+   "focal": 0.4515,
+   "ty": 0.4291
+  },
+  "Hh3CFlR2vyY": {
+   "s": 3.16,
+   "focal": 0.6533,
+   "ty": 0.7243
+  },
+  "ICppHlRpKHE": {
+   "s": 3.16,
+   "focal": 0.3866,
+   "ty": 0.3342
+  },
+  "xdXYzm3H_pU": {
+   "s": 3.16,
+   "focal": 0.3189,
+   "ty": 0.2351
+  },
+  "gP1paIlfhMI": {
+   "s": 3.16,
+   "focal": 0.4109,
+   "ty": 0.3696
+  },
+  "8BtSjwT0Tfo": {
+   "s": 3.16,
+   "focal": 0.3027,
+   "ty": 0.2114
+  },
+  "j7t57qfe2Hk": {
+   "s": 3.16,
+   "focal": 0.3393,
+   "ty": 0.265
+  },
+  "i1Ts1sN3IiY": {
+   "s": 3.16,
+   "focal": 0.5109,
+   "ty": 0.5159
+  },
+  "s-FxgLX1LfY": {
+   "s": 3.16,
+   "focal": 0.2656,
+   "ty": 0.157
+  },
+  "JrezuH5JQHE": {
+   "s": 3.16,
+   "focal": 0.5034,
+   "ty": 0.5049
+  },
+  "nyc39MPg8yE": {
+   "s": 2.22,
+   "focal": 0.3187,
+   "ty": 0.1701
+  },
+  "TPOh7woHYqo": {
+   "s": 3.16,
+   "focal": 0.4221,
+   "ty": 0.386
+  },
+  "Q5izJKxFQ70": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "LQWdOSaofQ4": {
+   "s": 3.16,
+   "focal": 0.5695,
+   "ty": 0.6017
+  },
+  "W6NKZ8dOMCg": {
+   "s": 3.16,
+   "focal": 0.3927,
+   "ty": 0.343
+  },
+  "mJeEKAojUl0": {
+   "s": 3.16,
+   "focal": 0.8418,
+   "ty": 1.0
+  },
+  "gz3nYnEa_fw": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "HcK7f2RKhpA": {
+   "s": 3.16,
+   "focal": 0.4427,
+   "ty": 0.4161
+  },
+  "9tIrZX_KeH4": {
+   "s": 3.16,
+   "focal": 0.2803,
+   "ty": 0.1786
+  },
+  "sTF20aNeYt0": {
+   "s": 3.16,
+   "focal": 0.5356,
+   "ty": 0.5521
+  },
+  "Wr2dOzk_MgE": {
+   "s": 3.16,
+   "focal": 0.3501,
+   "ty": 0.2807
+  },
+  "R9NkUYDihJA": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "jbU7sEdqLSM": {
+   "s": 3.16,
+   "focal": 0.1876,
+   "ty": 0.0429
+  },
+  "7JSJCaY-YCA": {
+   "s": 3.16,
+   "focal": 0.4451,
+   "ty": 0.4197
+  },
+  "lEaXqd2uAqk": {
+   "s": 3.16,
+   "focal": 0.3628,
+   "ty": 0.2993
+  },
+  "lai5nyrWOVs": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "ivJy_IKkyvY": {
+   "s": 3.16,
+   "focal": 0.2578,
+   "ty": 0.1457
+  },
+  "xWqOljbYgoo": {
+   "s": 3.16,
+   "focal": 0.2088,
+   "ty": 0.0739
+  },
+  "7gsi9XZjliM": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "Dtz4NkPC8XI": {
+   "s": 3.16,
+   "focal": 0.3236,
+   "ty": 0.2419
+  },
+  "Y7-FYV7R1h0": {
+   "s": 3.16,
+   "focal": 0.2564,
+   "ty": 0.1436
+  },
+  "PAYC9GqvEpI": {
+   "s": 3.16,
+   "focal": 0.4607,
+   "ty": 0.4425
+  },
+  "7WbyNAeFhoc": {
+   "s": 3.16,
+   "focal": 0.3752,
+   "ty": 0.3175
+  },
+  "fBHYj9WWceM": {
+   "s": 3.16,
+   "focal": 0.4974,
+   "ty": 0.4962
+  },
+  "C0IlenyBQRI": {
+   "s": 3.16,
+   "focal": 0.3833,
+   "ty": 0.3292
+  },
+  "Av6J15ZDE0c": {
+   "s": 3.16,
+   "focal": 0.353,
+   "ty": 0.2849
+  },
+  "SRAAkWmmD2M": {
+   "s": 3.16,
+   "focal": 0.4549,
+   "ty": 0.434
+  },
+  "Anh4Kk1J0yg": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "RIIfh6my0DE": {
+   "s": 3.16,
+   "focal": 0.1615,
+   "ty": 0.0047
+  },
+  "o02cPxwPy4w": {
+   "s": 3.16,
+   "focal": 0.4556,
+   "ty": 0.4351
+  },
+  "bayrWcQqlrs": {
+   "s": 3.16,
+   "focal": 0.5924,
+   "ty": 0.6351
+  },
+  "PaSvRDtfZiQ": {
+   "s": 3.16,
+   "focal": 0.5014,
+   "ty": 0.502
+  },
+  "0D2Hk4e-xWY": {
+   "s": 3.16,
+   "focal": 0.2796,
+   "ty": 0.1776
+  },
+  "QEeCIDjleC8": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "Y8KlyeWszv0": {
+   "s": 3.16,
+   "focal": 0.3899,
+   "ty": 0.3389
+  },
+  "L-Jiim9s1aQ": {
+   "s": 3.16,
+   "focal": 0.3308,
+   "ty": 0.2524
+  },
+  "8LZXpE1jb1Y": {
+   "s": 3.16,
+   "focal": 0.513,
+   "ty": 0.519
+  },
+  "C3zwgCygrBY": {
+   "s": 3.16,
+   "focal": 0.3758,
+   "ty": 0.3183
+  },
+  "0fOjiyaWKHo": {
+   "s": 3.16,
+   "focal": 0.3952,
+   "ty": 0.3466
+  },
+  "GrIuGMVXVM4": {
+   "s": 3.16,
+   "focal": 0.2547,
+   "ty": 0.1412
+  },
+  "NAm2Ts-w310": {
+   "s": 3.16,
+   "focal": 0.4262,
+   "ty": 0.3921
+  },
+  "AL0-vO6Gsps": {
+   "s": 3.16,
+   "focal": 0.3311,
+   "ty": 0.2529
+  },
+  "BfnRHNd0PcE": {
+   "s": 3.16,
+   "focal": 0.3708,
+   "ty": 0.311
+  },
+  "wTXIj37ELkU": {
+   "s": 3.16,
+   "focal": 0.4182,
+   "ty": 0.3804
+  },
+  "VeZXkwf9esM": {
+   "s": 3.16,
+   "focal": 0.4027,
+   "ty": 0.3577
+  },
+  "5Ktw_Mgwqf0": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "e6wen_J_mbA": {
+   "s": 1.78,
+   "focal": 0.3729,
+   "ty": 0.21
+  },
+  "ekVv5sBGq-U": {
+   "s": 3.16,
+   "focal": 0.6192,
+   "ty": 0.6744
+  },
+  "IMvFuM00WVw": {
+   "s": 3.16,
+   "focal": 0.3013,
+   "ty": 0.2093
+  },
+  "QhMKvoz5QqI": {
+   "s": 3.16,
+   "focal": 0.5685,
+   "ty": 0.6003
+  },
+  "xxRVj16SG5Y": {
+   "s": 3.16,
+   "focal": 0.3965,
+   "ty": 0.3486
+  },
+  "gfRx2dTVHFE": {
+   "s": 3.16,
+   "focal": 0.349,
+   "ty": 0.279
+  },
+  "yMMtiFhXtFk": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "LE4QV4fzS5Q": {
+   "s": 3.16,
+   "focal": 0.387,
+   "ty": 0.3347
+  },
+  "CWEsngk-rF0": {
+   "s": 3.16,
+   "focal": 0.3928,
+   "ty": 0.3432
+  },
+  "FYiQmFGRHd8": {
+   "s": 3.16,
+   "focal": 0.2947,
+   "ty": 0.1997
+  },
+  "NfhB4yCB9Mo": {
+   "s": 3.16,
+   "focal": 0.3079,
+   "ty": 0.219
+  },
+  "RMV0coVpV5k": {
+   "s": 3.16,
+   "focal": 0.2624,
+   "ty": 0.1524
+  },
+  "c0euxtxaUvw": {
+   "s": 3.16,
+   "focal": 0.5322,
+   "ty": 0.5471
+  },
+  "BXmF-QHvmu8": {
+   "s": 3.16,
+   "focal": 0.2903,
+   "ty": 0.1931
+  },
+  "CAMEJjXQiRE": {
+   "s": 3.16,
+   "focal": 0.4685,
+   "ty": 0.4539
+  },
+  "KYrHKLRPxMI": {
+   "s": 3.16,
+   "focal": 0.2881,
+   "ty": 0.1899
+  },
+  "9pyZ8KY9Sak": {
+   "s": 3.16,
+   "focal": 0.1939,
+   "ty": 0.0522
+  },
+  "hrpaUKDyCac": {
+   "s": 3.16,
+   "focal": 0.3813,
+   "ty": 0.3263
+  },
+  "v33fDKrzbhg": {
+   "s": 3.16,
+   "focal": 0.4449,
+   "ty": 0.4194
+  },
+  "MHxUXBwU2ck": {
+   "s": 3.16,
+   "focal": 0.1963,
+   "ty": 0.0557
+  },
+  "sS4hzNPw0sI": {
+   "s": 3.16,
+   "focal": 0.3881,
+   "ty": 0.3363
+  },
+  "2h99ptR0dcE": {
+   "s": 3.16,
+   "focal": 0.4259,
+   "ty": 0.3915
+  },
+  "NcJK-PwxUO4": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "ZcriQf7zoeE": {
+   "s": 3.16,
+   "focal": 0.3353,
+   "ty": 0.259
+  },
+  "uIvZGi8OQxc": {
+   "s": 3.16,
+   "focal": 0.4922,
+   "ty": 0.4885
+  },
+  "qtorLedYxoc": {
+   "s": 3.16,
+   "focal": 0.2461,
+   "ty": 0.1285
+  },
+  "Moh9GCwF9wU": {
+   "s": 3.16,
+   "focal": 0.3525,
+   "ty": 0.2841
+  },
+  "BFn02ZgKJmw": {
+   "s": 3.16,
+   "focal": 0.3252,
+   "ty": 0.2442
+  },
+  "QFqQeA5zKhE": {
+   "s": 3.16,
+   "focal": 0.4526,
+   "ty": 0.4307
+  },
+  "rLe0PZ5ZH8E": {
+   "s": 3.16,
+   "focal": 0.295,
+   "ty": 0.2001
+  },
+  "vkZvM5-ToFQ": {
+   "s": 3.16,
+   "focal": 0.3887,
+   "ty": 0.3372
+  },
+  "NYBST0VDt1A": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "d9GE0qt9qbQ": {
+   "s": 3.16,
+   "focal": 0.4051,
+   "ty": 0.3611
+  },
+  "L8ZnXgbyUuc": {
+   "s": 1.33,
+   "focal": 0.6241,
+   "ty": 1.0
+  },
+  "8k6iu4QAxX8": {
+   "s": 3.16,
+   "focal": 0.4365,
+   "ty": 0.4071
+  },
+  "RBz3jGUfJEk": {
+   "s": 3.16,
+   "focal": 0.5397,
+   "ty": 0.5581
+  },
+  "52fgfXjW2rA": {
+   "s": 3.16,
+   "focal": 0.3092,
+   "ty": 0.2209
+  },
+  "9OXZnSOLrVs": {
+   "s": 3.16,
+   "focal": 0.4692,
+   "ty": 0.4549
+  },
+  "8wFD2R-0lhs": {
+   "s": 3.16,
+   "focal": 0.4753,
+   "ty": 0.4638
+  },
+  "SHiOX-zfU9U": {
+   "s": 3.16,
+   "focal": 0.4137,
+   "ty": 0.3737
+  },
+  "Osrxs8BmPFk": {
+   "s": 3.16,
+   "focal": 0.4741,
+   "ty": 0.4621
+  },
+  "y68CkcMmM1E": {
+   "s": 3.16,
+   "focal": 0.3135,
+   "ty": 0.2271
+  },
+  "QwCk1QFvPQs": {
+   "s": 3.16,
+   "focal": 0.4091,
+   "ty": 0.367
+  },
+  "Zna8jomSB2I": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "2mBoaLqpTYI": {
+   "s": 3.16,
+   "focal": 0.3533,
+   "ty": 0.2854
+  },
+  "J2rKOKG7JwY": {
+   "s": 3.16,
+   "focal": 0.4565,
+   "ty": 0.4364
+  },
+  "6xn7WF6gQWQ": {
+   "s": 3.16,
+   "focal": 0.3893,
+   "ty": 0.338
+  },
+  "JAAO28EnvHM": {
+   "s": 3.16,
+   "focal": 0.2546,
+   "ty": 0.1409
+  },
+  "OfTFE4bhdI0": {
+   "s": 3.16,
+   "focal": 0.1915,
+   "ty": 0.0487
+  },
+  "OgtXIo7btHw": {
+   "s": 3.16,
+   "focal": 0.2378,
+   "ty": 0.1164
+  },
+  "1WmfIhoOW4c": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "G3LzNg0gcMo": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "V15qx80N7Fo": {
+   "s": 3.16,
+   "focal": 0.3499,
+   "ty": 0.2804
+  },
+  "n_tKVyN_VMk": {
+   "s": 3.16,
+   "focal": 0.3253,
+   "ty": 0.2444
+  },
+  "Zom1GMzn_d8": {
+   "s": 3.16,
+   "focal": 0.2542,
+   "ty": 0.1404
+  },
+  "G2MuZ4Jykrs": {
+   "s": 3.16,
+   "focal": 0.4028,
+   "ty": 0.3578
+  },
+  "SoGjFsDqS_E": {
+   "s": 3.16,
+   "focal": 0.3425,
+   "ty": 0.2695
+  },
+  "7-EelaDCZXQ": {
+   "s": 3.16,
+   "focal": 0.3373,
+   "ty": 0.262
+  },
+  "sHY5Bah-4q4": {
+   "s": 3.16,
+   "focal": 0.3021,
+   "ty": 0.2105
+  },
+  "6ehIDEXp1_c": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "zXyTfz6ArGM": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "ERlPei2e8dU": {
+   "s": 3.16,
+   "focal": 0.2677,
+   "ty": 0.1601
+  },
+  "1BgyNhEGlrQ": {
+   "s": 3.16,
+   "focal": 0.3125,
+   "ty": 0.2257
+  },
+  "cO2LQvgMA_k": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "0xTDhOgJEuM": {
+   "s": 3.16,
+   "focal": 0.2607,
+   "ty": 0.1499
+  },
+  "cJQdxvRSWBI": {
+   "s": 1.78,
+   "focal": 0.35,
+   "ty": 0.1577
+  },
+  "-9ProWzDHjk": {
+   "s": 3.16,
+   "focal": 0.3925,
+   "ty": 0.3427
+  },
+  "Y8I2-cPJ5-U": {
+   "s": 3.16,
+   "focal": 0.7632,
+   "ty": 0.885
+  },
+  "WVKxx1Bzy0Q": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "FxJ9gIdaths": {
+   "s": 3.16,
+   "focal": 0.3051,
+   "ty": 0.2149
+  },
+  "Q4j0jGYWT6o": {
+   "s": 3.16,
+   "focal": 0.3737,
+   "ty": 0.3152
+  },
+  "WKz9w-SLd74": {
+   "s": 3.16,
+   "focal": 0.4551,
+   "ty": 0.4343
+  },
+  "z0cLSWcYW54": {
+   "s": 3.16,
+   "focal": 0.3333,
+   "ty": 0.2561
+  },
+  "miV6819bnkc": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "iTJSbJtS8MU": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "pey3E47eSc8": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "8aKR2Ho--5k": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "Eswf8DU7ff0": {
+   "s": 3.16,
+   "focal": 0.5254,
+   "ty": 0.5372
+  },
+  "-nEGVrzPaiU": {
+   "s": 1.27,
+   "focal": 0.4914,
+   "ty": 0.4597
+  },
+  "iFuxc-El5NU": {
+   "s": 3.16,
+   "focal": 0.3215,
+   "ty": 0.2389
+  },
+  "To6mqr47pxE": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "-ZSrWTvZodI": {
+   "s": 3.16,
+   "focal": 0.3542,
+   "ty": 0.2868
+  },
+  "-IaeQGwRd-A": {
+   "s": 3.16,
+   "focal": 0.4575,
+   "ty": 0.4378
+  },
+  "WgFMNPr9-C4": {
+   "s": 3.16,
+   "focal": 0.3691,
+   "ty": 0.3085
+  },
+  "nywNSbv__MA": {
+   "s": 1.78,
+   "focal": 0.286,
+   "ty": 0.0115
+  },
+  "_uBQVGdQeuw": {
+   "s": 3.16,
+   "focal": 0.3703,
+   "ty": 0.3102
+  },
+  "Rrf8uQFvICE": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "jOTfBlKSQYY": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "9qkpcLK422o": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "jjacduKCz5E": {
+   "s": 3.16,
+   "focal": 0.1941,
+   "ty": 0.0525
+  },
+  "83C3TZ4Zm_o": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "JyPGP6ob0vQ": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "HxKN2JUgDEM": {
+   "s": 3.16,
+   "focal": 0.3587,
+   "ty": 0.2933
+  },
+  "fcMqi0ae5CI": {
+   "s": 3.16,
+   "focal": 0.3167,
+   "ty": 0.2318
+  },
+  "4EFxXjiWDOM": {
+   "s": 1.22,
+   "focal": 0.4098,
+   "ty": 0.0
+  },
+  "m5ImCcKHoLk": {
+   "s": 3.16,
+   "focal": 0.4484,
+   "ty": 0.4245
+  },
+  "BkfrMVOrPw0": {
+   "s": 3.16,
+   "focal": 0.8311,
+   "ty": 0.9843
+  },
+  "g0VhbooRPHo": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "SAgIj5zufsk": {
+   "s": 3.16,
+   "focal": 0.3473,
+   "ty": 0.2766
+  },
+  "VB7bx0iMCBI": {
+   "s": 3.16,
+   "focal": 0.2557,
+   "ty": 0.1426
+  },
+  "x8RIixqumUc": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "NxIV6X1rJtI": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "X7IUs076U7w": {
+   "s": 3.16,
+   "focal": 0.1582,
+   "ty": 0.0
+  },
+  "AY4jq56QwU4": {
+   "s": 3.16,
+   "focal": 0.2986,
+   "ty": 0.2054
+  },
+  "ItSKahBISg0": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "AmCWcLGEHQ8": {
+   "s": 3.16,
+   "focal": 0.1878,
+   "ty": 0.0433
+  },
+  "dgqrN1V_Hts": {
+   "s": 3.16,
+   "focal": 0.3375,
+   "ty": 0.2623
+  },
+  "HpgDEVtelBI": {
+   "s": 3.16,
+   "focal": 0.3224,
+   "ty": 0.2402
+  },
+  "ScbtwPaTIiQ": {
+   "s": 3.16,
+   "focal": 0.8418,
+   "ty": 1.0
+  },
+  "Lme_ZjhiUf8": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "V9o7-gYuqCQ": {
+   "s": 3.16,
+   "focal": 0.4866,
+   "ty": 0.4803
+  },
+  "skPUaxd1muU": {
+   "s": 3.16,
+   "focal": 0.3975,
+   "ty": 0.3501
+  },
+  "SeJbh3MgYzQ": {
+   "s": 3.16,
+   "focal": 0.2384,
+   "ty": 0.1173
+  },
+  "QebEioDqkB4": {
+   "s": 3.16,
+   "focal": 0.2147,
+   "ty": 0.0826
+  },
+  "0ZW-F05zZes": {
+   "s": 3.16,
+   "focal": 0.4254,
+   "ty": 0.3909
+  },
+  "IveYtb5EarE": {
+   "s": 3.16,
+   "focal": 0.3694,
+   "ty": 0.3089
+  },
+  "U6BDbXIah-Y": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "iFBn0M0ScBA": {
+   "s": 3.16,
+   "focal": 0.3715,
+   "ty": 0.312
+  },
+  "iBveiRz7qls": {
+   "s": 3.16,
+   "focal": 0.555,
+   "ty": 0.5805
+  },
+  "GtBLiN43zHI": {
+   "s": 3.16,
+   "focal": 0.5497,
+   "ty": 0.5727
+  },
+  "Vk5-c_v4gMU": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "QTPbdlk50bQ": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "TFAU152vYt8": {
+   "s": 3.16,
+   "focal": 0.3138,
+   "ty": 0.2277
+  },
+  "sofAm8uUM2Y": {
+   "s": 3.16,
+   "focal": 0.4953,
+   "ty": 0.4931
+  },
+  "Zp-Jhuhq0bQ": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "1BnyCuc5h3k": {
+   "s": 3.16,
+   "focal": 0.3374,
+   "ty": 0.2621
+  },
+  "2GJfWMYCWY0": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "qQleeIxokeA": {
+   "s": 3.16,
+   "focal": 0.35,
+   "ty": 0.2806
+  },
+  "kRY9NYgnXLM": {
+   "s": 3.16,
+   "focal": 0.3574,
+   "ty": 0.2914
+  },
+  "gCdNHUYP1iE": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "_2Obavc_Ja0": {
+   "s": 3.16,
+   "focal": 0.4834,
+   "ty": 0.4757
+  },
+  "A5PB2NXHkzY": {
+   "s": 3.16,
+   "focal": 0.4113,
+   "ty": 0.3702
+  },
+  "LChUdLDZOj4": {
+   "s": 3.16,
+   "focal": 0.5652,
+   "ty": 0.5954
+  },
+  "nFYwcndNuOY": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "E2wToiAfRZs": {
+   "s": 3.16,
+   "focal": 0.3175,
+   "ty": 0.233
+  },
+  "VjvzYjU1mY0": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "JSFG-IE8n_c": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "EWLIVoDJ26s": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "phuiiNCxRMg": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "V2V9-9VhYJo": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "TkV6B6j06NA": {
+   "s": 3.16,
+   "focal": 0.3738,
+   "ty": 0.3153
+  },
+  "NKNEWR_sihg": {
+   "s": 3.16,
+   "focal": 0.4356,
+   "ty": 0.4058
+  },
+  "l06ebVtIjas": {
+   "s": 3.16,
+   "focal": 0.2563,
+   "ty": 0.1435
+  },
+  "WjwYz6MbfHg": {
+   "s": 3.16,
+   "focal": 0.4259,
+   "ty": 0.3917
+  },
+  "Uu1QpArAHcs": {
+   "s": 3.16,
+   "focal": 0.5633,
+   "ty": 0.5927
+  },
+  "7BtUBxhYfd0": {
+   "s": 3.16,
+   "focal": 0.3704,
+   "ty": 0.3104
+  },
+  "rTKqSmX9XhQ": {
+   "s": 1.0,
+   "focal": 0.5,
+   "ty": 0.5,
+   "wide": true
+  },
+  "_txRYXaAkSg": {
+   "s": 3.16,
+   "focal": 0.3562,
+   "ty": 0.2896
+  },
+  "n226_vq3tPU": {
+   "s": 3.16,
+   "focal": 0.2879,
+   "ty": 0.1898
+  },
+  "HEUE9BR_rPE": {
+   "s": 3.16,
+   "focal": 0.3994,
+   "ty": 0.3529
+  },
+  "9GNudFY5Q3k": {
+   "s": 3.16,
+   "focal": 0.3688,
+   "ty": 0.308
+  },
+  "yQFNECyjy3E": {
+   "s": 3.16,
+   "focal": 0.4247,
+   "ty": 0.3898
+  },
+  "WsOiojG-eNI": {
+   "s": 3.16,
+   "focal": 0.4313,
+   "ty": 0.3994
+  },
+  "kcYmHX5KeH0": {
+   "s": 3.16,
+   "focal": 0.4729,
+   "ty": 0.4603
+  },
+  "3D7Wz2qiiaw": {
+   "s": 3.16,
+   "focal": 0.458,
+   "ty": 0.4386
+  }
+ }
+}

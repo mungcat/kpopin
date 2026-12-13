@@ -1,4 +1,5 @@
 import type { Request, RequestHandler } from "express";
+import { pickLang, msg } from "../i18n";
 
 /**
  * 아주 가벼운 in-memory 슬라이딩 윈도우 레이트리밋.
@@ -48,7 +49,9 @@ export function rateLimit({
       res.setHeader("Retry-After", String(Math.max(retryAfter, 1)));
       res
         .status(429)
-        .json({ error: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요." });
+        .json({
+          error: msg(pickLang(req), "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.", "Too many requests. Please try again shortly."),
+        });
       return;
     }
 
