@@ -20,9 +20,18 @@ import { Router, type IRouter } from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { listCharts, updateChartData } from "@workspace/db";
+import { rateLimit } from "../middlewares/rateLimit";
+import { envFlag } from "../env";
 
 const router: IRouter = Router();
+
+/**
+ * 관리 API 는 삭제·재생성까지 가능한 가장 강한 권한 → IP당 분당 240회로 제한.
+ * (페이지가 잡 상태를 폴링하므로 넉넉히, 무차별 대입은 사실상 불가능하게)
+ */
+router.use(rateLimit({ windowMs: 60_000, max: 240, keyPrefix: "manage" }));
 
 const DATA_DIR = path.resolve(__dirname, "../../../data");
 const PUB_DIR = path.join(DATA_DIR, "pub", "autochart");
@@ -41,7 +50,7 @@ type Item = {
   artist?: string;
   added_at?: string;
   note?: string;
-  status?: "unreleased" | "deleted" | "published";
+  status?: "unreleased" | "deleted" | "published" | "removed";
   bpm?: number;
   notes?: number;
   dur?: number;
@@ -68,7 +77,7 @@ function readStore(): Store {
   } catch { /* 파일 없음 → 아래에서 생성 */ }
   const store: Store = {
     version: 1,
-    secret: Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10),
+    secret: randomBytes(16).toString("hex"),
     items: {},
   };
   writeStore(store);
@@ -85,10 +94,16 @@ function writeStore(s: Store) {
 function auth(req: any): boolean {
   // 2026-10-30 종호님: "이용자 별로 없으니 로그인·본인확인 없어도 됨"
   //   → 앱(메이킹 모드)에서는 키 없이도 접근 허용. 키를 보냈는데 틀리면 거부(오타 방지).
+  // 키 없이 허용하는 게 불안하면 `.env` 에 `MANAGE_REQUIRE_KEY=1` (2026-12-13 리뷰).
   const store = readStore();
   const key = String(req.query.key ?? req.body?.key ?? req.headers["x-manage-key"] ?? "");
-  if (!key) return true;
-  return key.length >= 8 && key === store.secret;
+  if (!key) return !envFlag("MANAGE_REQUIRE_KEY");
+  if (key.length < 8 || !store.secret) return false;
+  // 타이밍 공격 방지: 길이가 같을 때만 상수시간 비교
+  const a = Buffer.from(key);
+  const b = Buffer.from(store.secret);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 function deny(res: any) {
   res.status(401).json({ ok: false, error: "unauthorized" });
@@ -212,7 +227,7 @@ function chartStats(vid: string) {
 // ---------------- 비동기 잡 (채보 생성/재생성) ----------------
 type Job = {
   id: string;
-  kind: "add" | "regen";
+  kind: "add" | "regen" | "gridfit" | "syncfix" | "keymode7" | "db-sync";
   vid?: string;
   started_at: string;
   status: "running" | "done" | "error";

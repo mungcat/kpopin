@@ -85,7 +85,9 @@ Start-Sleep -Milliseconds 500
 Write-Step "Express 서버 시작 (포트 $Port)..."
 $apiLog = Join-Path $logDir "api.log"
 $apiErr = Join-Path $logDir "api.err.log"
-$apiCmd = "node --enable-source-maps ./dist/index.mjs > `"$apiLog`" 2> `"$apiErr`""
+$apiCmd = "node --enable-source-maps ./dist/index.mjs >> `"$apiLog`" 2>> `"$apiErr`""
+Add-Content -Path $apiLog -Value "===== beta-up $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') =====" -Encoding UTF8
+Add-Content -Path $apiErr -Value "===== beta-up $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') =====" -Encoding UTF8
 $api = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", $apiCmd `
   -WorkingDirectory (Join-Path $root "artifacts\api-server") `
   -WindowStyle Hidden -PassThru

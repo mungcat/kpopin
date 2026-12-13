@@ -21,11 +21,11 @@ setInterval(
 ).unref?.();
 
 export function clientIp(req: Request): string {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && fwd.length > 0)
-    return fwd.split(",")[0].trim();
-  return req.ip ?? req.socket.remoteAddress ?? "unknown";
+  // ⚠️ x-forwarded-for 를 직접 읽지 않는다 — 헤더 회전으로 제한을 우회할 수 있었다.
+  //    Express 가 `trust proxy` 범위 안에서만 XFF 를 신뢰해 req.ip 를 채워준다(app.ts).
+  return req.ip || req.socket.remoteAddress || "unknown";
 }
+
 
 export interface RateLimitOptions {
   windowMs: number;

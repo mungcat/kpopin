@@ -1,6 +1,40 @@
 import type { RequestHandler } from "express";
 import { logger } from "../lib/logger";
 import { pickLang, msg } from "../i18n";
+import { clientIp } from "./rateLimit";
+import { envFlag } from "../env";
+
+/**
+ * ❌ 잘못된 코드 시도 제한 — 무차별 대입 방지 (2026-12-13 코드리뷰)
+ * 같은 IP 가 10분에 10번 틀리면 그 뒤로는 검증조차 하지 않고 429 로 돌려보낸다.
+ */
+const FAIL_WINDOW_MS = 10 * 60 * 1000;
+const FAIL_MAX = 10;
+const failures = new Map<string, number[]>();
+
+setInterval(() => {
+  const cutoff = Date.now() - FAIL_WINDOW_MS;
+  for (const [ip, times] of failures) {
+    const kept = times.filter((t) => t > cutoff);
+    if (kept.length === 0) failures.delete(ip);
+    else failures.set(ip, kept);
+  }
+}, FAIL_WINDOW_MS).unref?.();
+
+function recentFailures(ip: string): number[] {
+  const cutoff = Date.now() - FAIL_WINDOW_MS;
+  const kept = (failures.get(ip) ?? []).filter((t) => t > cutoff);
+  if (kept.length > 0) failures.set(ip, kept);
+  else failures.delete(ip);
+  return kept;
+}
+
+function noteFailure(ip: string): void {
+  const times = recentFailures(ip);
+  times.push(Date.now());
+  failures.set(ip, times);
+}
+
 
 /**
  * 허용할 베타 초대코드 목록.
@@ -37,7 +71,23 @@ export function requireBetaCode(): RequestHandler {
   return (req, res, next) => {
     const codes = allowedBetaCodes();
     if (codes.length === 0) {
+      // fail-open(개발 편의) vs fail-closed(운영 실수 방지) — `BETA_FAIL_CLOSED=1` 이면 막는다
+      if (envFlag("BETA_FAIL_CLOSED")) {
+        logger.error("beta gate: BETA_FAIL_CLOSED=1 인데 초대코드가 설정되지 않았습니다");
+        res.status(503).json({
+          error: msg(pickLang(req), "초대코드 설정 오류로 잠시 사용할 수 없습니다.", "Invite codes are not configured on the server."),
+        });
+        return;
+      }
       next();
+      return;
+    }
+
+    const ip = clientIp(req);
+    if (recentFailures(ip).length >= FAIL_MAX) {
+      res.status(429).json({
+        error: msg(pickLang(req), "코드 입력 시도가 너무 많습니다. 10분 후 다시 시도해주세요.", "Too many wrong codes. Try again in 10 minutes."),
+      });
       return;
     }
 
@@ -47,7 +97,8 @@ export function requireBetaCode(): RequestHandler {
     const provided = (fromHeader ?? fromQuery ?? "").trim();
 
     if (!isAllowedBetaCode(provided, codes)) {
-      logger.warn({ ip: req.ip, path: req.path }, "beta code rejected");
+      noteFailure(ip);
+      logger.warn({ ip, path: req.path }, "beta code rejected");
       res
         .status(403)
         .json({ error: msg(pickLang(req), "베타 초대코드가 필요합니다.", "A beta invite code is required.") });
@@ -101,8 +152,22 @@ export function requireAnyCode(): RequestHandler {
   return (req, res, next) => {
     const anyConfigured = allowedBetaCodes().length + allowedSubmitCodes().length > 0;
     if (!anyConfigured) {
+      if (envFlag("BETA_FAIL_CLOSED")) {
+        logger.error("beta gate: BETA_FAIL_CLOSED=1 인데 초대코드가 설정되지 않았습니다");
+        res.status(503).json({
+          error: msg(pickLang(req), "초대코드 설정 오류로 잠시 사용할 수 없습니다.", "Invite codes are not configured on the server."),
+        });
+        return;
+      }
       (req as any).betaTier = "release";
       next();
+      return;
+    }
+    const ip = clientIp(req);
+    if (recentFailures(ip).length >= FAIL_MAX) {
+      res.status(429).json({
+        error: msg(pickLang(req), "코드 입력 시도가 너무 많습니다. 10분 후 다시 시도해주세요.", "Too many wrong codes. Try again in 10 minutes."),
+      });
       return;
     }
     const fromHeader = req.header("x-beta-code");
@@ -111,7 +176,8 @@ export function requireAnyCode(): RequestHandler {
     const provided = (fromHeader ?? fromQuery ?? "").trim();
     const tier = codeTier(provided);
     if (!tier) {
-      logger.warn({ ip: req.ip, path: req.path }, "beta code rejected");
+      noteFailure(ip);
+      logger.warn({ ip, path: req.path }, "beta code rejected");
       res
         .status(403)
         .json({ error: msg(pickLang(req), "베타 초대코드가 필요합니다.", "A beta invite code is required.") });

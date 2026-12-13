@@ -93,9 +93,13 @@ Copy `.env.example` to `.env` (never commit `.env`):
 | Variable | Description |
 | --- | --- |
 | `PORT` | Server port (default `8080`) |
+| `HOST` | Bind address. Default `127.0.0.1` (tunnel-only); use `0.0.0.0` to expose on the LAN |
 | `DB_PATH` | Path to the SQLite file, e.g. `data/bms.db` |
 | `BETA_INVITE_CODE` | Invite code(s) for editing/publishing, comma-separated |
 | `BETA_SUBMIT_CODES` | Optional extra list of codes |
+| `BETA_FAIL_CLOSED` | `1` = refuse every write when no invite code is configured (fail-closed) |
+| `MANAGE_REQUIRE_KEY` | `1` = the manage API also requires the secret key (no keyless access) |
+| `TRUST_PROXY` | Proxy trust for client IPs. Default `loopback` (Tailscale Funnel) |
 
 ## Data and storage
 

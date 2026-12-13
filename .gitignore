@@ -51,6 +51,14 @@ Thumbs.db
 # secrets
 .env
 .env.local
+.env.*
+!.env.example
+*.key
+*.pem
+*.db
+*.db-wal
+*.db-shm
+*.db.bak*
 
 # local sqlite db (Phase 1: local-first beta)
 # runtime data (SQLite DB, 발행 채보 JSON, 관리목록, 백업본) — 전부 리포 제외

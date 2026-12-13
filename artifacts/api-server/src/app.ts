@@ -11,6 +11,15 @@ import { sharePageHandler } from "./lib/sharePage";
 
 const app: Express = express();
 
+/**
+ * 프록시 신뢰 범위 — Tailscale Funnel 은 **로컬(127.0.0.1) 프록시**로 들어오므로
+ * loopback 만 신뢰하면 실제 클라이언트 IP(x-forwarded-for)를 쓸 수 있다.
+ * 외부에서 XFF 를 위조해도 신뢰 대상이 아니라 무시된다(레이트리밋 우회 방지).
+ * 앞단에 다른 리버스 프록시를 두면 `TRUST_PROXY=1` 등으로 넓힌다.
+ */
+app.set("trust proxy", process.env["TRUST_PROXY"]?.trim() || "loopback");
+
+
 app.use(
   pinoHttp({
     logger,
@@ -47,23 +56,32 @@ app.use((req, res, next) => {
   if (!/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? ""))) return next();
   const target = res as unknown as { json: (body?: unknown) => unknown };
   target.json = (body?: unknown) => {
-    const buf = zlib.gzipSync(Buffer.from(JSON.stringify(body ?? null)));
-    const etag = `W/"${createHash("sha1").update(buf).digest("base64url")}"`;
-    res.setHeader("Vary", "Accept-Encoding");
-    res.setHeader("ETag", etag);
-    if (req.headers["if-none-match"] === etag) {
-      res.statusCode = 304;
-      res.end();
-      return res;
-    }
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Content-Encoding", "gzip");
-    res.setHeader("Content-Length", String(buf.length));
-    res.end(buf);
+    // ⚠️ 동기 gzipSync 는 큰 응답(수백 KB)에서 이벤트 루프를 막는다 → 비동기 zlib.gzip
+    zlib.gzip(Buffer.from(JSON.stringify(body ?? null)), (err, buf) => {
+      if (err || !buf) {
+        // 압축 실패 시 평문 JSON 으로 폴백 (요청을 죽이지 않는다)
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify(body ?? null));
+        return;
+      }
+      const etag = `W/"${createHash("sha1").update(buf).digest("base64url")}"`;
+      res.setHeader("Vary", "Accept-Encoding");
+      res.setHeader("ETag", etag);
+      if (req.headers["if-none-match"] === etag) {
+        res.statusCode = 304;
+        res.end();
+        return;
+      }
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Content-Length", String(buf.length));
+      res.end(buf);
+    });
     return res;
   };
   next();
 });
+
 
 // 채보 본문(notes 배열)까지 받아야 하므로 넉넉하게 (대형 채보 대비)
 app.use(express.json({ limit: "8mb" }));

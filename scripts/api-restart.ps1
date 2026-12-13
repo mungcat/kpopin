@@ -33,7 +33,19 @@ if ($still) {
 
 $apiLog = Join-Path $logDir "api.log"
 $apiErr = Join-Path $logDir "api.err.log"
-$cmd = "node --enable-source-maps ./dist/index.mjs > `"$apiLog`" 2> `"$apiErr`""
+
+# 2026-12-13 review: restart used to overwrite the logs, erasing incident evidence.
+# Now append. When a file passes 20MB it is rotated once to .1.
+foreach ($f in @($apiLog, $apiErr)) {
+  if ((Test-Path $f) -and ((Get-Item $f).Length -gt 20MB)) {
+    Move-Item -Force $f "$f.1"
+  }
+}
+$stamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+Add-Content -Path $apiLog -Value "===== restart $stamp =====" -Encoding UTF8
+Add-Content -Path $apiErr -Value "===== restart $stamp =====" -Encoding UTF8
+
+$cmd = "node --enable-source-maps ./dist/index.mjs >> `"$apiLog`" 2>> `"$apiErr`""
 Start-Process -FilePath "cmd.exe" -ArgumentList "/c", $cmd -WorkingDirectory (Join-Path $root "artifacts\api-server") -WindowStyle Hidden
 
 Start-Sleep -Seconds 6
