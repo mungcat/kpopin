@@ -1,5 +1,7 @@
 # K-pop'in 🎮🎶
 
+**▶ Play now: https://kpopin.fly.dev** — free, no install, right in your browser.
+
 **Play K-pop right in your browser.** Paste a YouTube MV link, a chart is generated, and you tap along to the beat — no install, no app store.
 
 <p align="center">
