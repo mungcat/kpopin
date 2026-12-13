@@ -22,7 +22,7 @@ export const VERTICAL_STRIP_RATIO = (720 / 1280) * (9 / 16); // ≈ 0.3164
 /** 그 스트립 폭을 카드 폭까지 늘리는 배율 = 1 / 0.3164 ≈ 3.16 */
 export const VERTICAL_FILL_SCALE = Math.round((1 / VERTICAL_STRIP_RATIO) * 100) / 100;
 
-const CACHE_KEY = "bmstube_vertical_thumbs";
+const CACHE_KEY = "bmstube_vertical_thumbs_v2";
 const memory = new Map<string, boolean>();
 
 function loadCache(): Record<string, boolean> {
