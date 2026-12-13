@@ -1,91 +1,124 @@
-# K-pop'in
+# K-pop'in 🎮🎶
 
-> 브라우저에서 바로 즐기는 K-pop 리듬게임. 유튜브 MV 링크를 붙여넣으면 채보가 생기고, 손가락(또는 키보드)으로 바로 칩니다.
+**Play K-pop right in your browser.** Paste a YouTube MV link, a chart is generated, and you tap along to the beat — no install, no app store.
 
-K-pop'in은 **설치 없이 브라우저에서 도는 리듬게임**입니다.
-좋아하는 K-pop 뮤직비디오를 골라 플레이하고, 마음에 들면 직접 채보를 고쳐서 공유할 수 있습니다.
+<p align="center">
+  <img src="docs/screenshots/01-home.png" width="230" alt="Home">
+  <img src="docs/screenshots/02-gameplay.png" width="230" alt="Gameplay">
+  <img src="docs/screenshots/03-playlist.png" width="230" alt="Playlist">
+</p>
 
 ---
 
-## 주요 기능
+## What it does
 
-- **유튜브 링크 → 플레이**: MV 주소만 넣으면 영상과 함께 리듬게임이 시작됩니다.
-- **5키 / 7키** 모드, 판정·콤보·랭크(S/A/B…) 표시
-- **채보 에디터**: 노트 배치·타이밍 보정·구간 복사, 브라우저에서 바로 편집
-- **랭킹**: 곡별 콤보/정확도 순위, 주간 인기 차트
-- **추천(👍)·즐겨찾기**: 곡당 하루 1회 추천, 즐겨찾기는 토글
-- **베타 게이트**: 초대코드로 편집·발행 권한 구분 (조회·플레이는 자유)
+### 🎵 Play from a YouTube link
+Drop in any K-pop MV and the game plays on top of it. Notes fall down 5 or 7 lanes, judged on timing — PERFECT / GREAT / MISS — with score, combo and rank.
 
-## 기술 스택
+<p align="center">
+  <img src="docs/screenshots/02-gameplay.png" width="300" alt="Gameplay">
+</p>
 
-- **프론트엔드** `artifacts/rhythm-game` — React + TypeScript + Vite + Tailwind
-- **백엔드** `artifacts/api-server` — Express + TypeScript (정적 프론트도 함께 서빙)
-- **DB** SQLite (`data/bms.db`) — 파일 기반, 단일 인스턴스 전제
-- **모노레포** pnpm workspaces (`shared`/`lib` 공용 타입 공유)
+### 🏆 Rankings and weekly missions
+Every chart has its own leaderboard (combo + accuracy), plus a weekly ranking and rotating missions for extra points.
+
+<p align="center">
+  <img src="docs/screenshots/04-ranking.png" width="300" alt="Ranking">
+</p>
+
+### ✏️ Chart editor in the browser
+Edit notes, adjust timing, switch snap grids, copy sections — then publish the chart for everyone. No desktop tool required.
+
+<p align="center">
+  <img src="docs/screenshots/06-editor.png" width="300" alt="Editor">
+</p>
+
+### 📚 Playlist, likes and recommendations
+Browse by artist, filter by key mode, favorite songs, and recommend a chart once per day. Weekly picks highlight what people are playing.
+
+<p align="center">
+  <img src="docs/screenshots/03-playlist.png" width="300" alt="Playlist">
+  <img src="docs/screenshots/05-making.png" width="300" alt="Making">
+</p>
+
+### 🔐 Beta gate
+Browsing and playing are open to everyone. Editing and publishing require an invite code, so the chart pool stays curated.
+
+---
+
+## Tech stack
+
+- **Frontend** — React + TypeScript + Vite + Tailwind CSS (`artifacts/rhythm-game`)
+- **Backend** — Express + TypeScript, also serves the built frontend (`artifacts/api-server`)
+- **Database** — SQLite (`data/bms.db`), single-instance by design
+- **Monorepo** — pnpm workspaces, shared types in `lib/` and `shared/`
 
 ```
 artifacts/
-  rhythm-game/    # 프론트엔드 (Vite SPA)
-  api-server/     # 백엔드 API + 프론트 정적 서빙
-lib/, shared/     # 공용 코드·타입
-scripts/          # 운영/빌드/배포 스크립트
-data/             # 런타임 데이터 (git 제외: DB·채보 JSON·관리목록)
+  rhythm-game/    # Vite SPA (game, editor, playlist, ranking)
+  api-server/     # REST API + static hosting
+lib/, shared/     # shared code and types
+scripts/          # build, backup and ops helpers
+data/             # runtime data (git-ignored)
+docs/screenshots/ # images used in this README
 ```
 
-## 시작하기
+## Getting started
 
-**요구사항**: Node.js 20+, pnpm 9+
+**Requirements:** Node.js 20+, pnpm 9+
 
 ```bash
 pnpm install
 
-# 프론트엔드 빌드 (dist/public 생성)
+# build the frontend (outputs dist/public)
 pnpm --filter @workspace/rhythm-game run build
 
-# 백엔드 빌드 + 실행 (기본 포트 8080)
+# build and run the API server (serves the frontend too)
 pnpm --filter @workspace/api-server run build
 pnpm --filter @workspace/api-server run start
 ```
 
-브라우저에서 `http://localhost:8080` 접속.
+Open <http://localhost:8080>.
 
-개발 중에는 프론트만 따로 띄울 수 있습니다.
+For frontend-only development with hot reload:
 
 ```bash
-pnpm --filter @workspace/rhythm-game run dev   # Vite dev server
+pnpm --filter @workspace/rhythm-game run dev
 ```
 
-### 환경변수
+## Configuration
 
-`.env.example`를 복사해 `.env`를 만들고 채웁니다. (`.env`는 커밋 금지)
+Copy `.env.example` to `.env` (never commit `.env`):
 
-- `PORT` — 서버 포트 (기본 8080)
-- `DB_PATH` — SQLite 파일 경로 (예: `data/bms.db`)
-- `BETA_INVITE_CODE` — 베타 초대코드 (쉼표로 여러 개)
-- `BETA_INVITE_CODES` — (선택) 추가 코드 목록
+| Variable | Description |
+| --- | --- |
+| `PORT` | Server port (default `8080`) |
+| `DB_PATH` | Path to the SQLite file, e.g. `data/bms.db` |
+| `BETA_INVITE_CODE` | Invite code(s) for editing/publishing, comma-separated |
+| `BETA_SUBMIT_CODES` | Optional extra list of codes |
 
-## 데이터에 대해
+## Data and storage
 
-`data/`는 **런타임 데이터**라 저장소에 포함되지 않습니다.
+`data/` is runtime data and is **not** tracked by git:
 
-- `data/bms.db` — 채보·점수·추천 등 SQLite DB
-- `data/pub/autochart/*.json` — 발행된 채보 JSON
-- `data/unreleased_manage.json` — 배포 전 채보 관리 목록
+- `data/bms.db` — charts, plays, likes, recommendations
+- `data/pub/autochart/*.json` — published chart JSON
+- `data/unreleased_manage.json` — pre-release chart list
 
-백업은 `scripts/backup-db.mjs`를 사용하세요.
+Back it up with `node scripts/backup-db.mjs` before moving hosts.
 
-## 배포 메모
+## Deployment notes
 
-- 프론트 빌드 결과를 **백엔드가 같은 포트에서 서빙**하는 구조입니다 (단일 포트).
-- SQLite를 쓰므로 **영구 디스크 + 단일 인스턴스**가 필요합니다. (오토스케일·다중 인스턴스 부적합)
-- HTTPS·도메인은 앞단 리버스 프록시나 터널(Tailscale Funnel 등)로 붙입니다.
-- 오리진(도메인)이 바뀌면 초대 링크·공유 링크를 재발급해야 합니다.
+- The frontend is served by the API server on **one port** — deploy it as a single service.
+- SQLite means **one instance with a persistent disk**. No autoscaling, no ephemeral filesystems.
+- Put HTTPS and a domain in front of it (reverse proxy, or a tunnel such as Tailscale Funnel).
+- If the public origin changes, invite links and share links must be regenerated.
 
-## 라이선스
+## License
 
 [MIT](LICENSE) © 2026 jongho shin
 
-## 면책
+## Disclaimer
 
-K-pop'in은 팬이 만든 비공식 프로젝트로, 어떤 기획사·아티스트와도 제휴 관계가 없습니다.
-영상은 유튜브 임베드로 재생되며, 곡·영상의 권리는 각 권리자에게 있습니다.
+K-pop'in is an unofficial fan project and is not affiliated with any agency or artist.
+Videos are played via the YouTube embed; all rights to the songs and videos belong to their respective owners.
