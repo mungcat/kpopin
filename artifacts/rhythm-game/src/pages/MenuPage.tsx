@@ -671,7 +671,7 @@ export default function MenuPage() {
   // 후보가 부족하면(채보 3개 이하) 중복을 감수하고 하나는 반드시 띄운다.
   const randomPick = (() => {
     if (allCommunityCharts.length === 0) return null;
-    // ⭐ 피쳐드 롱폼 9곡 — 겉보기엔 똑같은 랜덤 추천이지만 50% 확률로 이 중에서 나온다
+    // ⭐ 피쳐드 롱폼 16곡 — 겉보기엔 똑같은 랜덤 추천이지만 50% 확률로 이 중에서 나온다
     //    (2026-12-15 종호님 지정). 나머지 50%는 기존 완전 랜덤.
     const FEATURED_IDS = [
       "1796909550325-1lg1c", // (G)I-DLE 클락션 (Klaxon)
@@ -686,6 +686,10 @@ export default function MenuPage() {
       "1795856356457-nsgx7", // NewJeans Attention
       "1794923577796-2ft0h", // NewJeans Hype Boy
       "1796391871645-1pisv", // BABYMONSTER DRIP
+      "1797040093106-ghvww", // CORTIS REDRED (현재 1위 버전)
+      "1796713197870-f7l8y", // ILLIT 체포하겠어 Official MV
+      "1796304339757-681gx", // ILLIT Magnetic Official MV
+      "1795702179652-3uqz3", // BewhY STIGMATA Official MV
     ];
     const featured = allCommunityCharts.filter((c) => FEATURED_IDS.includes(c.id));
     if (featured.length > 0 && randomSeed < 0.5) {
