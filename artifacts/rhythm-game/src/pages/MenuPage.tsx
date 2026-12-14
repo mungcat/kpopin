@@ -671,6 +671,23 @@ export default function MenuPage() {
   // 후보가 부족하면(채보 3개 이하) 중복을 감수하고 하나는 반드시 띄운다.
   const randomPick = (() => {
     if (allCommunityCharts.length === 0) return null;
+    // ⭐ 피쳐드 롱폼 9곡 — 겉보기엔 똑같은 랜덤 추천이지만 50% 확률로 이 중에서 나온다
+    //    (2026-12-15 종호님 지정). 나머지 50%는 기존 완전 랜덤.
+    const FEATURED_IDS = [
+      "1796909550325-1lg1c", // (G)I-DLE 클락션 (Klaxon)
+      "1796650750598-fbp0t", // aespa Supernova
+      "1794631762052-ymzw5", // Hearts2Hearts Lemon Tang (노란 배경 썸네일)
+      "1796479484671-lnu4s", // JENNIE like JENNIE
+      "1796473045850-48nw0", // aespa Armageddon
+      "1796562718621-hr1vq", // BLACKPINK GO
+      "1795659391734-6sro1", // BIGBANG 기립 (흑백 공식 MV)
+      "1796735231374-nbdcp", // ALLDAY PROJECT FAMOUS
+      "1797084952492-zgvz0", // BABYMONSTER WE GO UP
+    ];
+    const featured = allCommunityCharts.filter((c) => FEATURED_IDS.includes(c.id));
+    if (featured.length > 0 && randomSeed < 0.5) {
+      return featured[Math.floor((randomSeed * 2) * featured.length) % featured.length];
+    }
     const shownIds = new Set([
       ...communityTopCharts.map((c) => c.id),
       ...latestCharts.map((c) => c.id),
