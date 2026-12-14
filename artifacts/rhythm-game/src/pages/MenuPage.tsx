@@ -683,6 +683,9 @@ export default function MenuPage() {
       "1795659391734-6sro1", // BIGBANG 기립 (흑백 공식 MV)
       "1796735231374-nbdcp", // ALLDAY PROJECT FAMOUS
       "1797084952492-zgvz0", // BABYMONSTER WE GO UP
+      "1795856356457-nsgx7", // NewJeans Attention
+      "1794923577796-2ft0h", // NewJeans Hype Boy
+      "1796391871645-1pisv", // BABYMONSTER DRIP
     ];
     const featured = allCommunityCharts.filter((c) => FEATURED_IDS.includes(c.id));
     if (featured.length > 0 && randomSeed < 0.5) {
