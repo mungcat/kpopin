@@ -7,6 +7,7 @@ primary_region = 'nrt'
   NODE_ENV = 'production'
   PORT = '8080'
   HOST = '0.0.0.0'
+  TRUST_PROXY = '1'
 
 [[mounts]]
   source = 'kpopin_data'
