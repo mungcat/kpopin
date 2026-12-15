@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { Request, RequestHandler } from "express";
 import { pickLang, msg } from "../i18n";
 
@@ -21,6 +22,14 @@ setInterval(
 ).unref?.();
 
 export function clientIp(req: Request): string {
+  // Fly.io 에서는 Fly 프록시가 매 요청 Fly-Client-IP 를 실제 클라이언트 IP 로
+  // 덮어쓴다(클라이언트가 위조 불가). X-Forwarded-For 는 끝에 앱 공인 IP 가
+  // 붙어 있어 trust proxy=uniquelocal 에서는 req.ip 가 그 앱 IP(IPv4/IPv6 2개)로
+  // 잡혀 전 방문자가 같은 IP 로 중복제거되는 문제가 있었다(2026-12-15).
+  if (process.env["FLY_APP_NAME"]) {
+    const flyIp = req.get("fly-client-ip")?.trim();
+    if (flyIp && isIP(flyIp)) return flyIp;
+  }
   // ⚠️ x-forwarded-for 를 직접 읽지 않는다 — 헤더 회전으로 제한을 우회할 수 있었다.
   //    Express 가 `trust proxy` 범위 안에서만 XFF 를 신뢰해 req.ip 를 채워준다(app.ts).
   return req.ip || req.socket.remoteAddress || "unknown";
