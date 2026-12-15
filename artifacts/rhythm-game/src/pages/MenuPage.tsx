@@ -30,7 +30,7 @@ import { SocialLinks } from "../components/SocialLinks";
 import { setReturnTab, takeReturnTab } from "../utils/returnTab";
 import { useGameStore } from "../store/gameStore";
 import { useT } from "../i18n";
-import { detectVerticalThumb, focusVars, getCachedVertical, loadFocusMap, loadThumbFrames, thumbImgClass, useVerticalThumb, ytThumbUrl } from "../utils/thumbFit";
+import { focusVars, getCachedVertical, loadFocusMap, loadThumbFrames, thumbImgClass, useVerticalThumb, ytThumbUrl } from "../utils/thumbFit";
 import { getWeekKey } from "../utils/week";
 import type { CSSProperties } from "react";
 import { favKeyOf, useConfigStore } from "../store/configStore";
@@ -683,7 +683,7 @@ export default function MenuPage() {
       "1795659391734-6sro1", // BIGBANG 기립 (흑백 공식 MV)
       "1796735231374-nbdcp", // ALLDAY PROJECT FAMOUS
       "1797084952492-zgvz0", // BABYMONSTER WE GO UP
-      "1795856356457-nsgx7", // NewJeans Attention
+      "1797343130064-s3bon", // NewJeans Attention (BE ORIGINAL, 2026-12-15 종호님 지정 — 뮤비보다 낫다)
       "1794923577796-2ft0h", // NewJeans Hype Boy
       "1796391871645-1pisv", // BABYMONSTER DRIP
       "1797040093106-ghvww", // CORTIS REDRED (현재 1위 버전)
@@ -746,8 +746,10 @@ export default function MenuPage() {
       }
       if (randomPickVideoId) ids.add(randomPickVideoId);
       if (ids.size === 0) return;
-      const unknown = [...ids].filter((id) => getCachedVertical(id) === null);
-      if (unknown.length > 0) await Promise.all(unknown.map((id) => detectVerticalThumb(id)));
+      // ⚠️ 2026-12-15: 서버 맵(thumb-focus.json)에 없는 신규 곡은 캔버스 추정으로 판정하지 않는다.
+      //    엣지에너지 휴리스틱이 가로 영상(BE ORIGINAL Attention, 가운데 선명·좌우 단색 배경)을
+      //    세로로 오판해 카드가 세로 크롭으로 나왔다. useVerticalThumb 와 동일하게 가로(16:9) 디폴트.
+      //    진짜 세로 영상은 발행 시 thumb-focus.json 에 s>2.0 으로 들어와 세로 처리를 받는다.
       if (!alive) return;
       setVerticalSet(new Set([...ids].filter((id) => getCachedVertical(id) === true)));
     })();
