@@ -714,7 +714,7 @@ export default function MenuPage() {
     const score = (c: typeof a) =>
       typeof c.weeklyScore === "number"
         ? c.weeklyScore
-        : (c.weeklyLikes?.[week] ?? 0) * 10 + (c.weeklyPlays?.[week] ?? 0) * 0.5 * (c.isNew ? 6 : 1);
+        : (c.weeklyLikes?.[week] ?? 0) * 10 + (c.weeklyPlays?.[week] ?? 0) * 0.5 * (c.isNew ? 10 : 1);
     const sa = score(a);
     const sb = score(b);
     if (sb !== sa) return sb - sa;

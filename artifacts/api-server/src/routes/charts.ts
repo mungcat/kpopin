@@ -186,8 +186,8 @@ function getWeekKey(): string {
  *     · 실측 효과(이번 주): 1위 고인물(체포하겠어) → **신곡 2곡이 1·2위**, 3위가 고인물.
  *       4주 top-3 비교에서 **1위 변경 4/4**(종전 3/4).
  *     · 이전 문구(11-15): `score = 주간추천 × 5 + 주간플레이 × (신곡이면 2, 아니면 1)`
- *   · **신곡 배수** = 올린(발행/수정) 날로부터 **하루마다 한 단계씩 감쇠** — 아래 `NEW_CHART_DAILY_MULT`
- *     (수정일 = `charts.updated_at`, 채보 갱신 시 재부여)
+ *   · **신곡 배수** = 발행일(`charts.published_at`)로부터 **하루마다 한 단계씩 감쇠** — 아래 `NEW_CHART_DAILY_MULT`
+ *     (2026-12-16: 시작 배수 6 → **10**, 나이 판정은 수정일이 아닌 **발행일 기준**으로 변경 — 채보 수정으로 부스트 재부여 안 됨)
  *   · 점수가 같으면 → 주간 추천 → 주간 플레이 → 최신순(수정일 기준)
  *
  * ⚠️ 왜 바꿨나 (2026-11-15 종호님: *"추천이 별로 없으니 오래된 곡이 유리한거같은데?"*)
@@ -205,13 +205,13 @@ const WEEKLY_PLAY_WEIGHT = 0.5;
 /**
  * 🆕 **신곡 일자별 플레이 배수 — 하루마다 ÷1.3 감쇠** (2026-12-11 종호님 확정:
  *   *"추천은 10점하고 롱폼 가산점을 추천 곱하기2 … 데일리 차등은 부스트 1.3배"*)
- *   `mult(d) = 6 / 1.3^d` (d = 올린 날로부터 지난 일수, 0 = 올린 날).
- *   6 → 4.62 → 3.55 → 2.73 → 2.10 → 1.62 → 1.24, 7일 이상은 부스트 없음(×1).
- *   실효 재생 가치 = 0.5 × 배수 → 3.00 / 2.31 / 1.78 / 1.37 / 1.05 / 0.81 / 0.62점, 이후 0.5점.
+ *   `mult(d) = 10 / 1.3^d` (d = 발행일로부터 지난 일수, 0 = 발행일).
+ *   10 → 7.69 → 5.92 → 4.55 → 3.50 → 2.69 → 2.07, 7일 이상은 부스트 없음(×1).
+ *   실효 재생 가치 = 0.5 × 배수 → 5.00 / 3.85 / 2.96 / 2.28 / 1.75 / 1.35 / 1.04점, 이후 0.5점.
  */
 const NEW_CHART_DAILY_MULT = Array.from(
   { length: NEW_CHART_BOOST_DAYS },
-  (_, d) => Math.round((6 / 1.3 ** d) * 1000) / 1000,
+  (_, d) => Math.round((10 / 1.3 ** d) * 1000) / 1000,
 );
 
 /**
@@ -223,20 +223,20 @@ const NEW_CHART_DAILY_MULT = Array.from(
 const LONGFORM_SEC = 95;
 const LONGFORM_LIKE_MULT = 2;
 
-/** 신곡 나이(일) — 발행일·수정일 중 **더 최근** 값 기준. 부스트 기간 밖이면 -1 */
+/** 신곡 나이(일) — **발행일(publishedAt) 기준** (수정으로는 부스트 재부여 안 됨). 부스트 기간 밖이면 -1 */
 function newChartAgeDays(c: ChartRow, now = Date.now()): number {
-  const last = Math.max(Number(c.updatedAt ?? 0), Number(c.publishedAt ?? 0));
+  const last = Number(c.publishedAt ?? 0);
   if (!last) return -1;
   const age = Math.floor((now - last) / (24 * 60 * 60 * 1000));
   return age >= 0 && age < NEW_CHART_BOOST_DAYS ? age : -1;
 }
 
-/** 신곡 여부 — 발행일·수정일 중 더 최근 값이 7일 이내 */
+/** 신곡 여부 — 발행일이 7일 이내 */
 function isNewChart(c: ChartRow, now = Date.now()): boolean {
   return newChartAgeDays(c, now) >= 0;
 }
 
-/** 신곡이면 일자별 배수(6 → ÷1.3씩), 아니면 1 */
+/** 신곡이면 일자별 배수(10 → ÷1.3씩), 아니면 1 */
 function newChartPlayMult(c: ChartRow, now = Date.now()): number {
   const age = newChartAgeDays(c, now);
   return age >= 0 ? (NEW_CHART_DAILY_MULT[age] ?? 1) : 1;
