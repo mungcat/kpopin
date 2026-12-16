@@ -143,6 +143,9 @@ export function ComboRankView() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   /** 📜 전곡 보기(2026-12-09 종호님) — '… 외 N곡'을 누르면 **런 전체 곡**을 편다 */
   const [allOpenKey, setAllOpenKey] = useState<string | null>(null);
+  /** 💬 메시지 펼치기(2026-12-16 종호님) — 잘린 코멘트를 탭하면 전체가 보이고 다시 탭하면 접힌다 */
+  const [openCommentKey, setOpenCommentKey] = useState<string | null>(null);
+  const [meCommentOpen, setMeCommentOpen] = useState(false);
   const [following, setFollowing] = useState<string | null>(() => followLabel());
 
   const load = useCallback(async (n: number) => {
@@ -254,9 +257,27 @@ export function ComboRankView() {
             </p>
             {/* 💬 ID 옆에 코멘트(볼드 아님) + 🏅 미션 뱃지까지 **한 줄에** (2026-11-29 종호님) */}
             <div className="flex items-center gap-1.5 min-w-0">
-              <p className="text-white/45 text-[13px] font-normal truncate min-w-0">
+              <p
+                className={`text-white/45 text-[13px] font-normal min-w-0 ${
+                  meCommentOpen ? "whitespace-normal break-words" : "truncate"
+                }`}
+              >
                 {me.nickname}
-                {me.comment ? <span className="text-[11px]"> · {me.comment}</span> : null}
+                {me.comment ? (
+                  <span
+                    className="text-[11px] cursor-pointer"
+                    data-testid="my-rank-comment"
+                    data-open={meCommentOpen ? "1" : "0"}
+                    onClick={() => setMeCommentOpen((v) => !v)}
+                    style={{ touchAction: "manipulation" }}
+                  >
+                    {" "}
+                    · {me.comment}
+                    <span aria-hidden className="ml-0.5 text-white/30">
+                      {meCommentOpen ? "▴" : "▾"}
+                    </span>
+                  </span>
+                ) : null}
               </p>
               {/* 🏅 최고 등급 뱃지 **하나만** 공개 (2026-11-10 종호님) */}
               {bestOf(me) ? (
@@ -344,6 +365,8 @@ export function ComboRankView() {
             const runCount = Math.max(r.runTotal ?? 0, runRows.length);
             // 🚫 어뷰징(블라인드) 행은 펼치지 않는다 — 따라하기도 의미가 없다 (2026-12-08)
             const canOpen = !!r.playKey && runRows.length > 0 && !r.flagged;
+            const commentKey = r.playKey ?? `${r.rank}-${r.nickname}-${i}`;
+            const commentOpen = openCommentKey === commentKey;
             return (
               <div
                 key={`${r.rank}-${r.nickname}-${i}`}
@@ -364,10 +387,9 @@ export function ComboRankView() {
                     if (open) setAllOpenKey(null); // 행을 접으면 전곡 보기도 함께 접는다
                     toggle(r.playKey);
                   }}
-                  disabled={!canOpen}
                   data-testid="combo-rank-toggle"
                   aria-expanded={open}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left disabled:cursor-default"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-left ${canOpen ? "" : "cursor-default"}`}
                   style={{ touchAction: "manipulation" }}
                 >
                   <span
@@ -377,15 +399,29 @@ export function ComboRankView() {
                     {r.rank}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-white text-[14px] font-bold truncate">
+                    <p
+                      className={`text-white text-[14px] font-bold ${
+                        commentOpen ? "whitespace-normal break-words" : "truncate"
+                      }`}
+                    >
                       {r.nickname}
-                      {/* 💬 코멘트 = ID 옆 **같은 줄**, 볼드 아님 (2026-11-29 종호님) */}
+                      {/* 💬 코멘트 = ID 옆 **같은 줄**, 볼드 아님 (2026-11-29 종호님).
+                          잘리면 코멘트를 탭해 전체를 펼치고, 다시 탭하면 접힌다 (2026-12-16) */}
                       {r.comment && (
                         <span
-                          className="ml-1 text-white/45 text-[11px] font-normal"
+                          className="ml-1 text-white/45 text-[11px] font-normal cursor-pointer"
                           data-testid="rank-comment"
+                          data-open={commentOpen ? "1" : "0"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenCommentKey(commentOpen ? null : commentKey);
+                          }}
+                          style={{ touchAction: "manipulation" }}
                         >
                           · {r.comment}
+                          <span aria-hidden className="ml-0.5 text-white/30">
+                            {commentOpen ? "▴" : "▾"}
+                          </span>
                         </span>
                       )}
                       {/* 🏅 개인 업적 = 최고 등급 댓지 **하나만** 공개 (2026-11-10) */}
