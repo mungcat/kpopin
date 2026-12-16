@@ -384,7 +384,15 @@ export function ComboRankView() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (open) setAllOpenKey(null); // 행을 접으면 전곡 보기도 함께 접는다
+                    if (open) {
+                      setAllOpenKey(null); // 행을 접으면 전곡 보기도 함께 접는다
+                      // 행을 접으면 메시지도 함께 접는다
+                      setOpenCommentKey((cur) => (cur === commentKey ? null : cur));
+                    } else {
+                      // 💬 행을 펼치면 잘린 메시지도 전체가 보이게 함께 펼친다 (2026-12-16 종호님)
+                      //   메시지 끝의 ▾는 긴 메시지에서 잘려 안 보이므로, 행 펼치기가 주 경로다.
+                      setOpenCommentKey(commentKey);
+                    }
                     toggle(r.playKey);
                   }}
                   data-testid="combo-rank-toggle"
@@ -406,7 +414,7 @@ export function ComboRankView() {
                     >
                       {r.nickname}
                       {/* 💬 코멘트 = ID 옆 **같은 줄**, 볼드 아님 (2026-11-29 종호님).
-                          잘리면 코멘트를 탭해 전체를 펼치고, 다시 탭하면 접힌다 (2026-12-16) */}
+                          행을 펼치면 전체가 보이고, 코멘트만 탭해도 펼침/접힘이 된다 (2026-12-16) */}
                       {r.comment && (
                         <span
                           className="ml-1 text-white/45 text-[11px] font-normal cursor-pointer"
