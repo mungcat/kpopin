@@ -7,9 +7,9 @@
 **Play K-pop right in your browser.** Paste a YouTube MV link, a chart is generated, and you tap along to the beat — no install, no app store.
 
 <p align="center">
-  <img src="docs/screenshots/01-home.png" width="230" alt="Home">
-  <img src="docs/screenshots/02-gameplay.png" width="230" alt="Gameplay">
-  <img src="docs/screenshots/03-playlist.png" width="230" alt="Playlist">
+  <img src="docs/screenshots/01-home.svg" width="230" alt="Home">
+  <img src="docs/screenshots/02-gameplay.svg" width="230" alt="Gameplay">
+  <img src="docs/screenshots/03-playlist.svg" width="230" alt="Playlist">
 </p>
 
 ---
@@ -20,29 +20,29 @@
 Drop in any K-pop MV and the game plays on top of it. Notes fall down 5 or 7 lanes, judged on timing — PERFECT / GREAT / MISS — with score, combo and rank.
 
 <p align="center">
-  <img src="docs/screenshots/02-gameplay.png" width="300" alt="Gameplay">
+  <img src="docs/screenshots/02-gameplay.svg" width="300" alt="Gameplay">
 </p>
 
 ### 🏆 Rankings and weekly missions
 Every chart has its own leaderboard (combo + accuracy), plus a weekly ranking and rotating missions for extra points.
 
 <p align="center">
-  <img src="docs/screenshots/04-ranking.png" width="300" alt="Ranking">
+  <img src="docs/screenshots/04-ranking.svg" width="300" alt="Ranking">
 </p>
 
 ### ✏️ Chart editor in the browser
 Edit notes, adjust timing, switch snap grids, copy sections — then publish the chart for everyone. No desktop tool required.
 
 <p align="center">
-  <img src="docs/screenshots/06-editor.png" width="300" alt="Editor">
+  <img src="docs/screenshots/06-editor.svg" width="300" alt="Editor">
 </p>
 
 ### 📚 Playlist, likes and recommendations
 Browse by artist, filter by key mode, favorite songs, and recommend a chart once per day. Weekly picks highlight what people are playing.
 
 <p align="center">
-  <img src="docs/screenshots/03-playlist.png" width="300" alt="Playlist">
-  <img src="docs/screenshots/05-making.png" width="300" alt="Making">
+  <img src="docs/screenshots/03-playlist.svg" width="300" alt="Playlist">
+  <img src="docs/screenshots/05-making.svg" width="300" alt="Making">
 </p>
 
 ### 🔐 Beta gate
