@@ -10,6 +10,7 @@ export const API_BASE = RAW_BASE.replace(/\/+$/, "");
 
 import { useEffect, useState } from "react";
 import { getLang, t } from "../i18n";
+import { getOrCreateVid } from "./visit";
 
 /** 베타 초대코드 (?code=XXXX 로 접속하면 localStorage에 저장되어 이후 자동 전송) */
 const CODE_KEY = "bmstube_beta_code";
@@ -92,6 +93,14 @@ export function sanitizePublishTitle(input: string): string {
 
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
+  // 📱 익명 기기ID — 좋아요 하루 1회·플레이 판정을 기기 기준으로 하기 위함(서버는 해시만 저장)
+  if (!headers.has("x-device-id")) {
+    try {
+      headers.set("x-device-id", getOrCreateVid());
+    } catch {
+      /* noop */
+    }
+  }
   const code = getBetaCode();
   if (code) headers.set("x-beta-code", code);
   // 🌐 서버 에러 문구도 같은 언어로 오게 한다 — 사용자가 설정에서 고른 언어를 명시 전송

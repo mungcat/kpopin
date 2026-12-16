@@ -538,7 +538,10 @@ export function getDbMeta(): { file: string; exists: boolean } {
 }
 
 /* ------------------------------------------------------------------ */
-/* 좋아요/재생 중복 방지 (IP + 채보 + 종류 + 날짜 단위로 하루 1회)      */
+/* 좋아요 하루 1회 제한 (기기 + 채보 + 종류 + 날짜) · 플레이 기록     */
+/* 2026-12-16 종호님: 플레이 횟수는 실제 횟수 그대로(중복 제거 없음),   */
+/* 좋아요만 기기별 하루 1회. interactions.ip 칸에는 기기 키(dev:해시)  */
+/* 또는 옛 클라이언트 폴백용 IP가 들어간다.                            */
 /* ------------------------------------------------------------------ */
 
 /** "score" = 랭킹 제출 하루 1회 제한용 (2026-10-24 추가) */
@@ -566,6 +569,26 @@ export function bumpOncePerDay(
  *   플레이 화면(결과)을 거치지 않고 추천만 반복하면 순위를 조작할 수 있었다(종호님 지적).
  * ⚠️ 날짜와 무관하게 "한 번이라도" 플레이했으면 통과시킨다 — 하루 1회 제한은 bumpOncePerDay 가 따로 건다.
  */
+/** 상호작용 기록만 남긴다(카운터 증가 여부와 무관) — 플레이한 기기 판정용 */
+export function recordInteraction(
+  kind: InteractionKind,
+  key: string,
+  chartId: string,
+  day: string,
+): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO interactions (ip, chart_id, kind, day) VALUES (?, ?, ?, ?)`,
+  ).run(key, chartId, kind, day);
+}
+
+/** 이 기기(해시 vid)가 해당 채보를 완료한 기록이 play_log에 있나 — 좋아요 가드용 */
+export function hasDevicePlayedChart(vidHash: string, chartId: string): boolean {
+  const row = db
+    .prepare(`SELECT 1 AS x FROM play_log WHERE vid = ? AND chart_id = ? LIMIT 1`)
+    .get(vidHash, chartId);
+  return !!row;
+}
+
 export function hasInteraction(
   kind: InteractionKind,
   ip: string,

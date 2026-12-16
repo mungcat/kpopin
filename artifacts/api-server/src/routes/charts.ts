@@ -10,6 +10,9 @@ import {
   decrementCounter,
   bumpOncePerDay,
   hasInteraction,
+  recordInteraction,
+  hasDevicePlayedChart,
+  hashScoreVid,
   clearInteraction,
   recordVisit,
   getDau,
@@ -27,6 +30,17 @@ import { rateLimit, clientIp } from "../middlewares/rateLimit";
 import { sharePageHandler } from "../lib/sharePage";
 
 const router: IRouter = Router();
+
+/**
+ * 📱 기기 키 — 클라이언트가 보내는 익명 기기ID(x-device-id, 랭킹/DAU와 같은 vid)를
+ * 해시해 `dev:<해시>` 로 쓴다. 원본 ID는 저장하지 않는다.
+ * 헤더가 없으면(옛 캐시 클라이언트) null → 호출 쪽에서 IP로 폴백한다.
+ */
+function deviceKey(req: { headers: Record<string, unknown> }): string | null {
+  const raw = String(req.headers["x-device-id"] ?? "").trim();
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(raw)) return null;
+  return `dev:${hashScoreVid(raw)}`;
+}
 
 // 📊 DAU 집계: 익명 브라우저 ID만 받아 하루 1회 카운트 (IP·개인정보 저장 안 함)
 //    🆕 2026-12-05: 유입경로(`ref`)도 함께 받아 저장한다 — 쇼츠/itch/HN 등 채널별 유입을 나중에 볼 수 있다.
@@ -646,20 +660,16 @@ router.post(
        * 🛡 **추천은 "실제로 플레이한 사람"만 카운트한다** (2026-11-15 종호님 확정)
        *
        * 왜: 추천만 반복하면 플레이 없이 주간 랭킹을 올릴 수 있었다(어뷰징).
-       *   → 서버가 `interactions` 에서 **그 IP의 플레이 기록**(POST /charts/:id/play)을 확인하고,
+       *   → 서버가 `interactions`·`play_log` 에서 **그 기기의 플레이 기록**을 확인하고,
        *     없으면 **카운트하지 않고** `counted:false` 로 알려준다(앱은 "플레이 후 반영" 안내).
        * ⚠️ 플레이 1회 = 그 차트에 대해 영구 통과(하루 1회 제한은 아래 bumpOncePerDay 가 담당).
        */
-      const ip = clientIp(req);
-      /**
-       * 🛡 **추천은 "실제로 플레이한 사람"만 카운트한다** (2026-11-15 종호님 확정, 2026-12-12 유지 재확인)
-       *
-       * 왜: 추천만 반복하면 플레이 없이 주간 랭킹을 올릴 수 있었다(어뷰징).
-       *   → 서버가 `interactions` 에서 **그 IP의 플레이 기록**(POST /charts/:id/play)을 확인하고,
-       *     없으면 **카운트하지 않고** `counted:false` 로 알려준다(앱은 "플레이 후 반영" 안내).
-       * ⚠️ 플레이 1회 = 그 차트에 대해 영구 통과(하루 1회 제한은 아래 bumpOncePerDay 가 담당).
-       */
-      const played = hasInteraction("play", ip, id);
+      // 2026-12-16 종호님: 좋아요는 기기별 하루 1회(IP 아님). 플레이 판정도 기기 기준.
+      const dev = deviceKey(req);
+      const likeKey = dev ?? clientIp(req);
+      const played =
+        hasInteraction("play", likeKey, id) ||
+        (dev !== null && hasDevicePlayedChart(dev.slice(4), id));
       if (!played) {
         res.json({
           likes: existing.likes,
@@ -674,14 +684,13 @@ router.post(
         });
         return;
       }
-      // 같은 사람이 하루에 한 번만 반영 (중복 요청은 현재 값만 반환)
-      if (!bumpOncePerDay("like", ip, id, getDayKey())) {
+      // 같은 기기가 하루에 한 번만 반영 (중복 요청은 현재 값만 반환)
+      if (!bumpOncePerDay("like", likeKey, id, getDayKey())) {
         res.json({
           likes: existing.likes,
           weeklyLikes: existing.weeklyLikes[getWeekKey()] ?? 0,
           counted: false,
           alreadyCounted: true,
-          // 🆕 2026-11-21: 앱이 "추천은 하루 한 번만 가능합니다" 팝업을 띄우도록 사유를 준다.
           reason: "already_today",
         });
         return;
@@ -741,11 +750,10 @@ router.post(
         res.status(404).json({ error: "Chart not found" });
         return;
       }
-      // 재생수는 하루 1회만 증가 (같은 곡 반복 플레이로 순위가 조작되지 않도록)
-      if (!bumpOncePerDay("play", clientIp(req), id, getDayKey())) {
-        res.json({ plays: existing.plays, alreadyCounted: true });
-        return;
-      }
+      // 2026-12-16 종호님: 플레이 횟수는 실제 횟수 그대로 센다(중복 제거 없음).
+      // 같은 기기/IP가 같은 곡을 여러 번 쳐도 매번 +1 (주간 플레이도 동일).
+      // 플레이한 기기 기록은 좋아요 가드용으로만 남긴다(카운트와 무관).
+      recordInteraction("play", deviceKey(req) ?? clientIp(req), id, getDayKey());
       const row = incrementCounter(id, "plays", getWeekKey())!;
       res.json({ plays: row.plays });
     } catch {
