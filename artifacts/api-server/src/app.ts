@@ -183,7 +183,9 @@ function staticGzip(root: string) {
       "Cache-Control",
       rel.startsWith("assets/")
         ? "public, max-age=31536000, immutable"
-        : "no-cache",
+        : rel.endsWith(".html")
+          ? "no-store, no-cache, must-revalidate, max-age=0"
+          : "no-cache",
     );
     if (req.method === "HEAD") {
       res.end();
@@ -218,14 +220,22 @@ if (fs.existsSync(INDEX_HTML)) {
   //  ⚠️ /pub 을 반드시 제외한다: 없으면 없는 파일 요청이 index.html(200 text/html)로 응답돼
   //     Instagram 이 영상 대신 HTML 을 받아 컨테이너가 ERROR 로 죽는다.
   app.use((req, res, next) => {
+    // ⚠️ 삭제된 옛 번들(/assets/index-옛해시.js) 요청은 캐시된 옛 index.html 을 가진
+    //    브라우저가 서버에 닿는 유일한 지점이다(옛 HTML 에는 복구 스크립트도 없다).
+    //    404 에 Clear-Site-Data: "cache" 를 붙여 그 브라우저의 HTTP 캐시를 비우면
+    //    다음 새로고침에서 새 index.html 을 받아 빈 화면에서 빠져나온다(2026-12-16).
+    if (req.path.startsWith("/assets/")) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Clear-Site-Data", '"cache"');
+      res.status(404).type("text/plain").send("Not found");
+      return;
+    }
     if (
       (req.method !== "GET" && req.method !== "HEAD") ||
       req.path.startsWith("/api") ||
       req.path.startsWith("/pub") ||
-      // ⚠️ 없는 정적 파일(/assets/index-옛해시.js 등)에 index.html 을 200 으로 주면
-      //    브라우저가 JS 대신 HTML 을 받아 모듈 로딩이 깨지고, 캐시된 옛 index.html 을
-      //    가진 크롬은 빈 화면에서 못 빠져나온다(2026-12-16 실측). 파일 요청은 404 로.
-      req.path.startsWith("/assets/") ||
+      // ⚠️ 없는 정적 파일에 index.html 을 200 으로 주면 브라우저가 JS 대신 HTML 을
+      //    받아 모듈 로딩이 깨진다(2026-12-16 실측). 파일 요청은 404 로.
       /\.[a-z0-9]+$/i.test(req.path)
     ) {
       next();

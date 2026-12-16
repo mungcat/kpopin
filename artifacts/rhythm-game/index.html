@@ -42,14 +42,24 @@
     <script type="module" src="/src/main.tsx"></script>
       <script>
       // 빈 화면 자동 복구: 옛 캐시 index.html 이 삭제된 JS 번들을 가리키면 모듈 로딩이
-      // 깨져 #root 가 비어 있다. 6초 뒤에도 비어 있으면 캐시 우회 주소로 한 번만 재시도.
-      setTimeout(function () {
-        var r = document.getElementById('root');
-        if (r && !r.firstChild && !sessionStorage.getItem('kpopin-recovered')) {
-          sessionStorage.setItem('kpopin-recovered', '1');
+      // 깨져 #root 가 비어 있다. 번들 로딩 실패를 잡으면 바로, 아니면 6초 뒤 캐시
+      // 우회 주소로 재시도한다. 세션당 최대 3회(옛 1회 제한은 재시도 주소까지
+      // 캐시된 경우 두 번째 복구가 막혀 빈 화면에 갇혔다, 2026-12-16).
+      (function () {
+        function recover() {
+          var r = document.getElementById('root');
+          if (r && r.firstChild) return;
+          var n = +(sessionStorage.getItem('kpopin-recovered') || 0);
+          if (n >= 3) return;
+          sessionStorage.setItem('kpopin-recovered', String(n + 1));
           location.replace(location.pathname + '?_r=' + Date.now());
         }
-      }, 6000);
+        window.addEventListener('error', function (e) {
+          var t = e && e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) recover();
+        }, true);
+        setTimeout(recover, 6000);
+      })();
     </script>
   </body>
 </html>
