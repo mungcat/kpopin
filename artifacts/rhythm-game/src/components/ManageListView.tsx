@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link2, RefreshCw, Search, Trash2, Wand2, ExternalLink, Pencil } from "lucide-react";
+import { Link2, RefreshCw, Search, Trash2, Wand2, ExternalLink, Pencil, Music } from "lucide-react";
 import { useT } from "../i18n";
 import { setReturnTab } from "../utils/returnTab";
 import { useCanEdit } from "../utils/api";
+import { focusVars, thumbImgClass, useVerticalThumb, ytThumbUrl } from "../utils/thumbFit";
 
 /**
  * 🗂️ 채보 리스트 (메이킹 모드 하위 리스트업) — 2026-10-30 종호님 요청
@@ -78,6 +79,67 @@ const clean = (s?: string) =>
     .replace(/[\u{1D400}-\u{1D7FF}]/gu, (m) => m.normalize("NFKC"))
     .replace(/^\[[^\]]{1,12}\]\s*/, "")
     .trim();
+
+/**
+ * 🖼️ 메이킹 카드 썸네일 (2026-12-16 종호님) — 홈 곡 카드와 같은 방식.
+ * 카드 틀은 가로(16:9), 세로(Shorts) 곡이면 안쪽 4:5 패널 + 좌우 블러.
+ * 판정 정보가 없으면 가로 기본(useVerticalThumb 규칙 그대로).
+ */
+function ManageThumb({ vid, title }: { vid: string; title: string }) {
+  const videoId = /^[A-Za-z0-9_-]{11}$/.test(vid) ? vid : null;
+  const vertical = useVerticalThumb(videoId);
+  const [failed, setFailed] = useState(false);
+  const src = ytThumbUrl(videoId);
+  const finalSrc =
+    failed && videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : src;
+  return (
+    <div
+      data-testid="manage-thumb"
+      data-vertical={vertical ? "1" : "0"}
+      className="relative w-[104px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40"
+      style={{ aspectRatio: "16/9" }}
+    >
+      {finalSrc ? (
+        vertical ? (
+          <>
+            <img
+              src={finalSrc}
+              alt=""
+              aria-hidden
+              loading="lazy"
+              className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-80"
+            />
+            <div
+              className="absolute inset-y-0 left-1/2 -translate-x-1/2 h-full overflow-hidden"
+              style={{ aspectRatio: "4/5" }}
+            >
+              <img
+                src={finalSrc}
+                alt={title}
+                loading="lazy"
+                onError={() => setFailed(true)}
+                className={`w-full h-full object-cover ${thumbImgClass(true, "")}`}
+                style={focusVars(videoId)}
+              />
+            </div>
+          </>
+        ) : (
+          <img
+            src={finalSrc}
+            alt={title}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Music className="w-6 h-6 text-white/15" />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ManageListView() {
   const t = useT();
@@ -356,14 +418,15 @@ export function ManageListView() {
                 className="rounded-2xl p-3"
                 style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.08)" }}
               >
-                <div className="flex items-start gap-2">
-                  <span
-                    className="shrink-0 rounded-lg px-2 py-1 text-[9.5px] font-black"
-                    style={{ background: st.bg, color: st.fg }}
-                  >
-                    {t(st.label)}
-                  </span>
+                <div className="flex items-start gap-2.5">
+                  <ManageThumb vid={r.src_vid || r.vid} title={clean(r.title) || r.vid} />
                   <div className="min-w-0 flex-1">
+                    <span
+                      className="inline-block rounded-lg px-2 py-0.5 mb-1 text-[9.5px] font-black"
+                      style={{ background: st.bg, color: st.fg }}
+                    >
+                      {t(st.label)}
+                    </span>
                     <p className="text-white text-[12px] font-bold leading-snug break-words">
                       {clean(r.title) || r.vid}
                     </p>
