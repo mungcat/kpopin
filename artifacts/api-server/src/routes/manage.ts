@@ -477,8 +477,9 @@ router.post("/manage/add", async (req, res) => {
       store.items[it.vid] = {
         ...prev,
         vid: it.vid,
-        title: it.title,
-        artist: it.channel,
+        // 🎤 정리된 곡명/아티스트 우선 (2026-12-16: 원제목·채널명이 그대로 저장되던 버그)
+        title: it.song || it.title,
+        artist: it.artist || it.channel,
         bpm: it.bpm,
         notes: it.notes,
         dur: it.dur,
