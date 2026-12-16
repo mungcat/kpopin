@@ -219,9 +219,14 @@ if (fs.existsSync(INDEX_HTML)) {
   //     Instagram 이 영상 대신 HTML 을 받아 컨테이너가 ERROR 로 죽는다.
   app.use((req, res, next) => {
     if (
-      req.method !== "GET" ||
+      (req.method !== "GET" && req.method !== "HEAD") ||
       req.path.startsWith("/api") ||
-      req.path.startsWith("/pub")
+      req.path.startsWith("/pub") ||
+      // ⚠️ 없는 정적 파일(/assets/index-옛해시.js 등)에 index.html 을 200 으로 주면
+      //    브라우저가 JS 대신 HTML 을 받아 모듈 로딩이 깨지고, 캐시된 옛 index.html 을
+      //    가진 크롬은 빈 화면에서 못 빠져나온다(2026-12-16 실측). 파일 요청은 404 로.
+      req.path.startsWith("/assets/") ||
+      /\.[a-z0-9]+$/i.test(req.path)
     ) {
       next();
       return;
