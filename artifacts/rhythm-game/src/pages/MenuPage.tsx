@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Play,
   Music,
@@ -666,7 +666,57 @@ export default function MenuPage() {
         ? "#ff5fa2"
         : "#ef4444";
 
-  const latestCharts = allCommunityCharts.slice(0, 3);
+  // 🆕 최신 채보 3개 (2026-12-18 종호님): 최근 7일 발행분에서 섞어 상단 2개 롱폼(95초+),
+  //    하단 1개 쇼폼 고정. 최근 7일 콘텐츠가 없거나 형식 풀이 부족하면 기존 최신순으로 폴백.
+  //    '더보기'(viewMode=latest)는 allCommunityCharts 전체 최신순 그대로 — 여기 섞기 적용 안 함.
+  //    섞기는 마운트 시 randomSeed 기준이라 새로고침/재방문 때 바뀌고, 같은 화면 안에서는 고정.
+  const latestCharts = useMemo(() => {
+    const fallback = allCommunityCharts.slice(0, 3);
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recent = allCommunityCharts.filter((c) => c.publishedAt >= cutoff);
+    if (recent.length === 0) return fallback;
+    // randomSeed 기반 결정적 셔플 (렌더마다 바뀌지 않게)
+    let seed = Math.floor(randomSeed * 4294967296) >>> 0;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const shuffled = <T,>(arr: T[]): T[] => {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    const songKey = (c: CommunityChart) =>
+      c.videoId ?? `${c.artist}::${c.title}`.toLowerCase();
+    const picked: (CommunityChart | null)[] = [null, null, null];
+    const used = new Set<string>();
+    const take = (pool: CommunityChart[], slots: number[]) => {
+      for (const c of shuffled(pool)) {
+        const slot = slots.find((i) => picked[i] === null);
+        if (slot === undefined) break;
+        if (used.has(songKey(c))) continue;
+        picked[slot] = c;
+        used.add(songKey(c));
+      }
+    };
+    take(recent.filter((c) => (c.durationSec ?? 0) >= 95), [0, 1]);
+    take(recent.filter((c) => (c.durationSec ?? 0) < 95), [2]);
+    // 부족분은 기존 방식(최신순)으로 채운다
+    for (const c of allCommunityCharts) {
+      const slot = picked.findIndex((p) => p === null);
+      if (slot === -1) break;
+      if (used.has(songKey(c))) continue;
+      picked[slot] = c;
+      used.add(songKey(c));
+    }
+    return picked.filter((c): c is CommunityChart => c !== null);
+  }, [allCommunityCharts, randomSeed]);
 
   // 랜덤 추천은 최상단 히어로 카드다 — 아래 섹션(top/최신)과 겹치지 않게 고르되,
   // 후보가 부족하면(채보 3개 이하) 중복을 감수하고 하나는 반드시 띄운다.
