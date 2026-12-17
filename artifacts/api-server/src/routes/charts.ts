@@ -219,13 +219,13 @@ const WEEKLY_PLAY_WEIGHT = 0.5;
 /**
  * 🆕 **신곡 일자별 플레이 배수 — 하루마다 ÷1.3 감쇠** (2026-12-11 종호님 확정:
  *   *"추천은 10점하고 롱폼 가산점을 추천 곱하기2 … 데일리 차등은 부스트 1.3배"*)
- *   `mult(d) = 10 / 1.3^d` (d = 발행일로부터 지난 일수, 0 = 발행일).
- *   10 → 7.69 → 5.92 → 4.55 → 3.50 → 2.69 → 2.07, 7일 이상은 부스트 없음(×1).
- *   실효 재생 가치 = 0.5 × 배수 → 5.00 / 3.85 / 2.96 / 2.28 / 1.75 / 1.35 / 1.04점, 이후 0.5점.
+ *   `mult(d) = 15 / 1.3^d` (d = 발행일로부터 지난 일수, 0 = 발행일).
+ *   15 → 11.54 → 8.88 → 6.83 → 5.25 → 4.04 → 3.11 (2026-12-18 종호님: 10배 → 15배 상향), 7일 이상은 부스트 없음(×1).
+ *   실효 재생 가치 = 0.5 × 배수 → 7.50 / 5.77 / 4.44 / 3.41 / 2.63 / 2.02 / 1.55점, 이후 0.5점.
  */
 const NEW_CHART_DAILY_MULT = Array.from(
   { length: NEW_CHART_BOOST_DAYS },
-  (_, d) => Math.round((10 / 1.3 ** d) * 1000) / 1000,
+  (_, d) => Math.round((15 / 1.3 ** d) * 1000) / 1000,
 );
 
 /**
@@ -250,7 +250,7 @@ function isNewChart(c: ChartRow, now = Date.now()): boolean {
   return newChartAgeDays(c, now) >= 0;
 }
 
-/** 신곡이면 일자별 배수(10 → ÷1.3씩), 아니면 1 */
+/** 신곡이면 일자별 배수(15 → ÷1.3씩), 아니면 1 */
 function newChartPlayMult(c: ChartRow, now = Date.now()): number {
   const age = newChartAgeDays(c, now);
   return age >= 0 ? (NEW_CHART_DAILY_MULT[age] ?? 1) : 1;
