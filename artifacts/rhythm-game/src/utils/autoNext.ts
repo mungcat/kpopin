@@ -375,6 +375,38 @@ export function buildNextPool(
   return notCurrent.length > 0 ? notCurrent : charts;
 }
 
+
+/**
+ * ⭐ 피쳐 풀 (2026-12-18 종호님 지정)
+ * 고정 10곡 + 최근 발행 롱폼(95초 이상) 최신순 5곡(고정과 중복 제외) 로테이션.
+ * 홈 랜덤 카드는 65%, 결과 페이지 추천곡은 30% 확률로 이 풀에서 나온다.
+ * 새 롱폼이 발행되면 오래된 롱폼부터 자동으로 밀려난다.
+ */
+export const FEATURED_FIXED_IDS = [
+  "1796909550325-1lg1c", // (G)I-DLE 클락션 (Klaxon)
+  "1796650750598-fbp0t", // aespa Supernova
+  "1794631762052-ymzw5", // Hearts2Hearts Lemon Tang (노란 배경 썸네일)
+  "1796479484671-lnu4s", // JENNIE like JENNIE
+  "1796562718621-hr1vq", // BLACKPINK GO
+  "1796735231374-nbdcp", // ALLDAY PROJECT FAMOUS
+  "1796391871645-1pisv", // BABYMONSTER DRIP
+  "1797343130064-s3bon", // NewJeans Attention (BE ORIGINAL)
+  "1794923577796-2ft0h", // NewJeans Hype Boy (롱폼)
+  "1797040093106-ghvww", // CORTIS REDRED
+];
+export const FEATURED_LONGFORM_SEC = 95;
+export const FEATURED_ROTATION_COUNT = 5;
+
+export function getFeaturedPool(charts: CommunityChartMeta[]): CommunityChartMeta[] {
+  const fixedIds = new Set(FEATURED_FIXED_IDS);
+  const fixed = charts.filter((c) => fixedIds.has(c.id));
+  const rotation = charts
+    .filter((c) => !fixedIds.has(c.id) && (c.durationSec ?? 0) >= FEATURED_LONGFORM_SEC)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, FEATURED_ROTATION_COUNT);
+  return [...fixed, ...rotation];
+}
+
 export interface NextPick {
   chart: CommunityChartMeta;
   body: ParsedShareChart;
@@ -393,7 +425,16 @@ export async function pickNextCommunityChart(
   opts: { exclude?: Iterable<string> } = {},
 ): Promise<NextPick | null> {
   const pool = buildNextPool(charts, currentId, { exclude: opts.exclude });
-  const cands = shuffle(pool).slice(0, 3);
+  // ⭐ 결과 페이지 추천곡: 30% 확률로 피쳐 풀(고정 10 + 최근 롱폼 5), 70%는 기존 로직.
+  //    피쳐 후보도 pool(현재 곡·최근 이력·D랭크·이미 보여준 곡 제외)을 통과한 곡만 쓴다.
+  const poolIds = new Set(pool.map((c) => c.id));
+  const featured = getFeaturedPool(charts).filter((c) => poolIds.has(c.id));
+  const useFeatured = featured.length > 0 && Math.random() < 0.3;
+  const primary = useFeatured ? shuffle(featured) : shuffle(pool);
+  const seen = new Set<string>();
+  const cands = [...primary, ...shuffle(pool)]
+    .filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
+    .slice(0, 3);
   const results = await Promise.all(
     cands.map((c) => loadCommunityChartBody(c).catch(() => null)),
   );
