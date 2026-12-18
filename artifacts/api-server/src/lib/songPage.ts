@@ -88,15 +88,35 @@ const fmtDuration = (sec: number) =>
 const GAMEPLAY_SHOT =
   "https://raw.githubusercontent.com/mungcat/kpopin/6c61a3a0fcc6febea5f9db646f3edee07f97f7ef/docs/screenshots/02-gameplay.png";
 
+/**
+ * 🔎 검색엔진 Referer → 유입경로 태그 (2026-12-18)
+ * 구글 검색으로 곡 페이지에 들어오면 ref 파라미터가 없어 직접 유입으로 잡혔다.
+ * → Referer 호스트가 검색엔진이면 그 태그를 플레이/카드 링크에 실어 보낸다.
+ */
+function searchRefFromReferer(referer: unknown): string {
+  try {
+    const host = new URL(String(referer ?? "")).hostname.toLowerCase();
+    if (/(^|\.)google\.[a-z.]+$/.test(host)) return "google";
+    if (host === "bing.com" || host.endsWith(".bing.com")) return "bing";
+    if (host === "duckduckgo.com" || host.endsWith(".duckduckgo.com"))
+      return "duckduckgo";
+    if (host === "search.naver.com") return "naver";
+    if (/^search\.yahoo\.[a-z.]+$/.test(host)) return "yahoo";
+  } catch {
+    /* Referer 없음/파싱 불가 — 직접 유입 */
+  }
+  return "";
+}
+
 /** 다른 곡 썸네일 카드 그리드 — 모바일 2열, 넓은 화면 4열. 카드 전체가 링크(SEO 내부 링크 유지) */
-function songCards(rows: ChartSummary[]): string {
+function songCards(rows: ChartSummary[], ref = ""): string {
   const cards = rows
     .map((r) => {
       const label = `${esc(r.artist)} '${esc(r.title)}'`;
       const thumb = r.videoId
         ? `<img src="https://img.youtube.com/vi/${esc(r.videoId)}/hqdefault.jpg" alt="${label} music video thumbnail" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#241536" />`
         : `<div style="width:100%;aspect-ratio:16/9;background:#241536;display:flex;align-items:center;justify-content:center;font-size:32px">🎵</div>`;
-      return `<a href="/song/${esc(r.id)}" style="display:block;background:#1e1230;border:1px solid #33204f;border-radius:16px;overflow:hidden;text-decoration:none;color:#e9e4f5">
+      return `<a href="/song/${esc(r.id)}${ref ? `?ref=${esc(ref)}` : ""}" style="display:block;background:#1e1230;border:1px solid #33204f;border-radius:16px;overflow:hidden;text-decoration:none;color:#e9e4f5">
             ${thumb}
             <span style="display:block;padding:10px 12px 12px">
               <span style="display:block;font-size:15px;font-weight:800;line-height:1.35">${label}</span>
@@ -193,8 +213,12 @@ export function songPageHandler(req: Request, res: Response): void {
     popular = [];
   }
 
-  // 유입경로(ref)는 플레이 링크까지 실어 보낸다 (공유 페이지와 같은 규칙)
-  const refRaw = cleanId(req.query.ref).slice(0, 32);
+  // 유입경로(ref)는 플레이 링크까지 실어 보낸다 (공유 페이지와 같은 규칙).
+  // ref 파라미터가 없으면 검색엔진 Referer로 판정한다 (구글 검색 유입 측정, 2026-12-18).
+  // 기존 ref 파라미터가 있으면 그걸 우선한다.
+  const refRaw =
+    cleanId(req.query.ref).slice(0, 32) ||
+    searchRefFromReferer(req.headers.referer);
   const playUrl = `/?json=/api/charts/${chart.id}/chart${refRaw ? `&ref=${refRaw}` : ""}`;
 
   const jsonLd = {
@@ -242,7 +266,7 @@ export function songPageHandler(req: Request, res: Response): void {
 </head>
 <body>
   <main style="max-width:720px;margin:0 auto;padding:20px 16px 48px">
-    <p style="margin:0 0 14px"><a href="/" style="color:#c9bfe0;text-decoration:none;font-weight:800;font-size:17px">K-pop'in 🎮🎶</a></p>
+    <p style="margin:0 0 14px"><a href="/${refRaw ? `?ref=${refRaw}` : ""}" style="color:#c9bfe0;text-decoration:none;font-weight:800;font-size:17px">K-pop'in 🎮🎶</a></p>
 
     <!-- 히어로: 뮤비 썸네일 + 플레이 버튼, 전체 클릭 시 플레이 진입 -->
     <a href="${playUrl}" aria-label="Play ${safeTitle} now — free" style="position:relative;display:block;border-radius:20px;overflow:hidden;text-decoration:none;border:1px solid #33204f">
@@ -291,16 +315,16 @@ export function songPageHandler(req: Request, res: Response): void {
     ${
       related.length
         ? `<h2 style="font-size:20px;margin:30px 0 12px">More ${safeArtist} rhythm game charts</h2>
-    <div class="card-grid">${songCards(related)}</div>`
+    <div class="card-grid">${songCards(related, refRaw)}</div>`
         : ""
     }
     ${
       popular.length
         ? `<h2 style="font-size:20px;margin:30px 0 12px">Popular K-pop rhythm game charts</h2>
-    <div class="card-grid">${songCards(popular)}</div>`
+    <div class="card-grid">${songCards(popular, refRaw)}</div>`
         : ""
     }
-    <p style="margin:34px 0 0;text-align:center"><a href="/" style="color:#ff5fa2;font-weight:800;font-size:17px">Browse all K-pop songs on K-pop'in →</a></p>
+    <p style="margin:34px 0 0;text-align:center"><a href="/${refRaw ? `?ref=${refRaw}` : ""}" style="color:#ff5fa2;font-weight:800;font-size:17px">Browse all K-pop songs on K-pop'in →</a></p>
   </main>
 </body>
 </html>`);

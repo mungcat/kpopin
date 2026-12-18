@@ -7,6 +7,7 @@
  * - 🆕 2026-12-05 **유입경로(ref)** 함께 전송 — "어제 600명이 어디서 왔나"를 알기 위한 장치.
  *   `?ref=yt` · `?utm_source=ig` · `?source=hn` · `?s=itch` 를 읽는다.
  *   · URL 에 있으면 **그날의 도착 경로**로 기록(= 오늘의 유입을 본다)
+ *   · URL 에 없고 검색엔진에서 왔으면(document.referrer) 그 검색엔진으로 기록
  *   · 없으면 **이 브라우저가 처음 본 경로**를 유지(재방문자의 원래 출처 보존)
  *   · 둘 다 없으면 `direct`
  */
@@ -59,9 +60,30 @@ function readRefFromUrl(): string | null {
   }
 }
 
-/** 그날의 유입경로 — URL 에 있으면 그것, 없으면 처음 저장된 값, 없으면 direct */
+/**
+ * 🔎 검색엔진 referrer → 유입경로 태그 (2026-12-18)
+ * 구글 검색으로 홈/곡 페이지에 들어오면 ref 파라미터가 없어 직접 유입으로 잡혔다.
+ * 곡 페이지 서버(songPage.ts)와 같은 규칙으로 판정한다.
+ */
+function readRefFromReferrer(): string | null {
+  try {
+    if (!document.referrer) return null;
+    const host = new URL(document.referrer).hostname.toLowerCase();
+    if (/(^|\.)google\.[a-z.]+$/.test(host)) return "google";
+    if (host === "bing.com" || host.endsWith(".bing.com")) return "bing";
+    if (host === "duckduckgo.com" || host.endsWith(".duckduckgo.com"))
+      return "duckduckgo";
+    if (host === "search.naver.com") return "naver";
+    if (/^search\.yahoo\.[a-z.]+$/.test(host)) return "yahoo";
+  } catch {
+    /* referrer 파싱 불가 — 직접 유입 */
+  }
+  return null;
+}
+
+/** 그날의 유입경로 — URL 에 있으면 그것, 검색엔진에서 왔으면 그것, 없으면 처음 저장된 값, 없으면 direct */
 function currentRef(): string {
-  const fromUrl = readRefFromUrl();
+  const fromUrl = readRefFromUrl() ?? readRefFromReferrer();
   try {
     if (fromUrl) {
       localStorage.setItem(REF_KEY, fromUrl);
