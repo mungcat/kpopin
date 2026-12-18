@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { sharePageHandler } from "./lib/sharePage";
+import { songPageHandler, sitemapHandler } from "./lib/songPage";
 
 const app: Express = express();
 
@@ -97,6 +98,15 @@ app.use("/api", router);
  * ⚠️ `/api/share?c=` 도 같은 핸들러를 쓴다(구 링크 호환).
  */
 app.get("/s/:id", sharePageHandler);
+
+/**
+ * ---- /song/<채보id> : 곡별 검색 페이지 + 동적 사이트맵 (2026-12-18) ----
+ * 곡명 제목/본문을 서버에서 내려줘 "ILLIT Magnetic rhythm game" 같은 롱테일 검색을 잡는다.
+ * ⚠️ 정적 프론트 서빙보다 **먼저** 등록해야 한다 — 특히 /sitemap.xml 은
+ *    public/sitemap.xml(홈만 있던 정적 파일)을 이 동적 핸들러가 대체한다.
+ */
+app.get("/song/:id", songPageHandler);
+app.get("/sitemap.xml", sitemapHandler);
 
 /**
  * ---- /pub : 발행용 임시 공개 파일 (릴스 영상·커버·IG OAuth 콜백 페이지) ----
