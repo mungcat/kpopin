@@ -269,7 +269,7 @@ export default function GamePage() {
     }
   }, [mode]);
 
-  const handleGameStart = useCallback(() => {
+  const handleGameStart = useCallback((restartFromBeginning = false) => {
     if (gameStarted || !isVideoReady) return;
     setStalled(false);
     setAutoNextPending(false);
@@ -292,6 +292,15 @@ export default function GamePage() {
         }
       } catch {
         /* noop — 읽기 실패 시 GameEngine 이 옛 휴리스틱으로 폴백 */
+      }
+      // ⏮️ '영상이 멈췄어요' 오버레이에서 탭 재시작할 때만 처음(0초)으로 되감는다
+      //    ('처음부터 다시 시작합니다' 문구와 동작 일치). 일반 시작은 건드리지 않는다.
+      if (restartFromBeginning) {
+        try {
+          (player as { seekTo?: (sec: number, allowSeekAhead?: boolean) => void }).seekTo?.(0, true);
+        } catch {
+          /* noop — seek 실패해도 재생 시도는 계속 */
+        }
       }
       player.playVideo();
       forceSound(); // 🔇 시작과 동시에 소리 상태 보정 — muted 로 시작하면 무음 재생이 된다
@@ -439,7 +448,12 @@ export default function GamePage() {
    * 영상이 재생되지 않아 게임이 멈추는 상태 감지/복구.
    * 게임 시간은 유튜브 재생 시각을 그대로 쓰기 때문에, 재생이 시작되지 않으면 currentTime이
    * 0에서 멈춘다 → 노트가 하나도 나오지 않고 화면만 멈춰 보인다.
-   * 시작 후 2.5초 동안 진행이 없으면 시작을 되돌리고 '영상이 멈췄어요' 오버레이로 복구한다.
+   * 시작 후 일정 시간 동안 진행이 없으면 시작을 되돌리고 '영상이 멈췄어요' 오버레이로 복구한다.
+   * 대기 시간(2026-12-18 Android 신고 대응 — 느린 기기/인앱 브라우저 버퍼링 오탐):
+   *   · 버퍼링 중(YouTube 상태 3)이면 최대 10초까지 기다린다 — 로딩 중인 정상 상태다.
+   *   · 그 외 상태는 5초(기존 2.5초에서 연장).
+   *   · 기다리는 동안 1초 간격으로 playVideo()+forceSound() 를 자동 재시도해,
+   *     버퍼링이 끝나면 사용자 탭 없이 소리와 함께 시작되게 한다.
    */
   useEffect(() => {
     // 🎬 스텝 캡처(Phase 2)에서는 이 감시를 **끈다** — 시각을 하네스가 조종하므로 '재생이 멈춘' 개념이 없다.
@@ -447,6 +461,7 @@ export default function GamePage() {
     if (!gameStarted || !videoId || mode !== "playing" || captureStep) return;
     const startedAt = performance.now();
     let adGraceUntil = 0;
+    let lastRetryAt = 0;
     const timer = window.setInterval(() => {
       const st = useGameStore.getState();
       if (st.mode !== "playing" || !st.gameStarted || st.videoFallback) {
@@ -459,15 +474,37 @@ export default function GamePage() {
         adGraceUntil = performance.now();
         return;
       }
-      const since = performance.now() - Math.max(startedAt, adGraceUntil);
-      if (since > 2500 && st.currentTime < 0.2) {
+      const now = performance.now();
+      const since = now - Math.max(startedAt, adGraceUntil);
+      if (st.currentTime >= 0.2) return; // 재생이 붙었다 — 감시 종료는 effect 정리/다음 틱 조건에 맡긴다
+      // 🔁 자동 재시도 — 버퍼링/음소거로 멈춰 있어도 1초 간격으로 재생+소리를 다시 건다.
+      if (now - lastRetryAt >= 1000) {
+        lastRetryAt = now;
+        try {
+          playerRef.current?.playVideo();
+        } catch {
+          /* noop */
+        }
+        forceSound();
+      }
+      // 버퍼링(상태 3)은 로딩 중인 정상 상태라 더 오래 기다린다.
+      let playerState: number | undefined;
+      try {
+        playerState = (
+          playerRef.current as { getPlayerState?: () => number } | null
+        )?.getPlayerState?.();
+      } catch {
+        /* noop — 상태 판정 불가 시 기본 대기 */
+      }
+      const stallLimitMs = playerState === 3 ? 10000 : 5000;
+      if (since > stallLimitMs) {
         window.clearInterval(timer);
         setGameStarted(false);
         setStalled(true);
       }
     }, 500);
     return () => window.clearInterval(timer);
-  }, [gameStarted, videoId, mode, setGameStarted, captureStep]);
+  }, [gameStarted, videoId, mode, setGameStarted, captureStep, forceSound]);
 
   const handleBack = () => {
     resetGame();
@@ -724,7 +761,7 @@ export default function GamePage() {
             <div
               className="absolute inset-0 z-20 flex flex-col items-center justify-center select-none"
               style={{ background: "rgba(5,5,16,0.88)", backdropFilter: "blur(6px)", touchAction: "manipulation" }}
-              onPointerDown={() => handleGameStart()}
+              onPointerDown={() => handleGameStart(true)}
               data-testid="stall-overlay"
             >
               <div className="text-lg sm:text-xl font-black tracking-widest text-yellow-300 mb-2 animate-pulse">
