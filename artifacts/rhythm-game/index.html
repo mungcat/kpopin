@@ -23,6 +23,26 @@
     <meta name="twitter:description" content="Tap the rhythm, feel the K-pop. 유튜브 영상으로 즐기는 5K/7K 브라우저 리듬게임 — 채보를 직접 만들고 공유해보세요!" />
     <meta name="twitter:image" content="/api/og-image" />
 
+    <link rel="canonical" href="https://kpopin.fly.dev/" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "K-pop'in",
+      "url": "https://kpopin.fly.dev/",
+      "description": "A free browser rhythm game played over K-pop music videos. Pick a song, tap every beat, climb the rankings — no install, no app store.",
+      "genre": ["Rhythm", "Music"],
+      "gamePlatform": "Web browser",
+      "applicationCategory": "Game",
+      "operatingSystem": "Any (web browser)",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": [
+        "https://kpopin.itch.io/k-popin",
+        "https://youtube.com/@play-kpopin",
+        "https://www.instagram.com/play.kpop.in"
+      ]
+    }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,7 +58,31 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- 🔎 검색 크롤러용 정적 소개 — React가 마운트되면 이 내용은 앱 화면으로 교체된다 -->
+      <main id="seo-landing" style="min-height:100dvh;background:#150a1e;color:#e9e4f5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box">
+        <h1 style="font-size:28px;margin:0 0 12px">K-pop'in — Play K-pop MVs as a Rhythm Game</h1>
+        <p style="max-width:560px;line-height:1.6;margin:0 0 12px;color:#c9bfe0">
+          K-pop'in is a free K-pop rhythm game you play right in your browser — no install, no app store.
+          Pick a song and tap every beat as the official music video plays. Charts are generated from the MV,
+          and every chart has its own rankings, likes, and weekly leaderboard.
+        </p>
+        <p style="max-width:560px;line-height:1.6;margin:0 0 12px;color:#c9bfe0">
+          Play ILLIT 'Magnetic' and 'You're Under Arrest', BABYMONSTER 'DRIP', NewJeans 'Hype Boy',
+          BLACKPINK 'GO', aespa 'Supernova', (G)I-DLE 'Klaxon' and hundreds more K-pop songs —
+          or paste any YouTube MV link and build your own chart in about two minutes.
+        </p>
+        <p style="max-width:560px;line-height:1.6;margin:0 0 16px;color:#c9bfe0">
+          설치 없이 브라우저에서 즐기는 케이팝 리듬게임 — 뮤직비디오를 보며 비트를 직접 쳐보세요.
+        </p>
+        <nav style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center">
+          <a href="https://kpopin.fly.dev/" style="color:#ff5fa2">Play now</a>
+          <a href="https://kpopin.itch.io/k-popin" style="color:#ff5fa2">itch.io</a>
+          <a href="https://youtube.com/@play-kpopin" style="color:#ff5fa2">YouTube</a>
+          <a href="https://www.instagram.com/play.kpop.in" style="color:#ff5fa2">Instagram</a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
       <script>
       // 빈 화면 자동 복구: 옛 캐시 index.html 이 삭제된 JS 번들을 가리키면 모듈 로딩이
@@ -48,7 +92,8 @@
       (function () {
         function recover() {
           var r = document.getElementById('root');
-          if (r && r.firstChild) return;
+          // #seo-landing(크롤러용 정적 소개)만 있으면 앱이 아직 안 뜬 것이다
+          if (r && r.querySelector(':scope > :not(#seo-landing)')) return;
           var n = +(sessionStorage.getItem('kpopin-recovered') || 0);
           if (n >= 3) return;
           sessionStorage.setItem('kpopin-recovered', String(n + 1));
