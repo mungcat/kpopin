@@ -33,6 +33,7 @@ interface ChartSummary {
   id: string;
   title: string;
   artist: string;
+  videoId: string;
   plays: number;
   publishedAt: number;
   updatedAt: number;
@@ -53,6 +54,7 @@ function chartSummaries(): ChartSummary[] {
     id: c.id,
     title: c.title,
     artist: c.artist,
+    videoId: c.videoId ?? "",
     plays: c.plays ?? 0,
     publishedAt: c.publishedAt ?? 0,
     updatedAt: c.updatedAt ?? 0,
@@ -82,13 +84,30 @@ function chartDurationSec(c: ChartRow): number | null {
 const fmtDuration = (sec: number) =>
   `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-function songLinks(rows: ChartSummary[]): string {
-  return rows
-    .map(
-      (r) =>
-        `<li><a href="/song/${esc(r.id)}" style="color:#ff5fa2">${esc(r.artist)} '${esc(r.title)}' rhythm game</a></li>`,
-    )
+/** 게임플레이 소개 스크린샷 — 레포 docs/screenshots (커밋 고정 raw URL) */
+const GAMEPLAY_SHOT =
+  "https://raw.githubusercontent.com/mungcat/kpopin/6c61a3a0fcc6febea5f9db646f3edee07f97f7ef/docs/screenshots/02-gameplay.png";
+
+/** 다른 곡 썸네일 카드 그리드 — 모바일 2열, 넓은 화면 4열. 카드 전체가 링크(SEO 내부 링크 유지) */
+function songCards(rows: ChartSummary[]): string {
+  const cards = rows
+    .map((r) => {
+      const label = `${esc(r.artist)} '${esc(r.title)}'`;
+      const thumb = r.videoId
+        ? `<img src="https://img.youtube.com/vi/${esc(r.videoId)}/hqdefault.jpg" alt="${label} music video thumbnail" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#241536" />`
+        : `<div style="width:100%;aspect-ratio:16/9;background:#241536;display:flex;align-items:center;justify-content:center;font-size:32px">🎵</div>`;
+      return `<a href="/song/${esc(r.id)}" style="display:block;background:#1e1230;border:1px solid #33204f;border-radius:16px;overflow:hidden;text-decoration:none;color:#e9e4f5">
+            ${thumb}
+            <span style="display:block;padding:10px 12px 12px">
+              <span style="display:block;font-size:15px;font-weight:800;line-height:1.35">${label}</span>
+              <span style="display:block;font-size:12px;color:#c9bfe0;margin-top:4px">rhythm game · ${r.plays.toLocaleString("en-US")} plays</span>
+            </span>
+          </a>`;
+    })
     .join("\n          ");
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;text-align:left">
+          ${cards}
+        </div>`;
 }
 
 export function songPageHandler(req: Request, res: Response): void {
@@ -147,12 +166,12 @@ export function songPageHandler(req: Request, res: Response): void {
 
   const durationSec = chartDurationSec(chart);
   const stats: string[] = [];
-  if (durationSec) stats.push(`Chart length ${fmtDuration(durationSec)}`);
-  if (chart.noteCount) stats.push(`${chart.noteCount} notes`);
-  if (chart.keyMode) stats.push(`${chart.keyMode}-key lanes`);
+  if (durationSec) stats.push(`⏱ ${fmtDuration(durationSec)}`);
+  if (chart.noteCount) stats.push(`🎵 ${chart.noteCount} notes`);
+  if (chart.keyMode) stats.push(`🎹 ${chart.keyMode}-key`);
   if (chart.bpm) stats.push(`${Math.round(chart.bpm)} BPM`);
-  if (chart.plays) stats.push(`${chart.plays.toLocaleString("en-US")} plays`);
-  if (chart.likes) stats.push(`${chart.likes.toLocaleString("en-US")} likes`);
+  if (chart.plays) stats.push(`▶ ${chart.plays.toLocaleString("en-US")} plays`);
+  if (chart.likes) stats.push(`♥ ${chart.likes.toLocaleString("en-US")} likes`);
 
   // 내부 링크 — 같은 아티스트 다른 곡 + 인기곡 (크롤 경로 + 탐색)
   let related: ChartSummary[] = [];
@@ -214,41 +233,74 @@ export function songPageHandler(req: Request, res: Response): void {
   <meta name="twitter:image" content="${thumbnail}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background:#150a1e; color:#e9e4f5; font-family:system-ui,sans-serif; margin:0; }
+    .chip { background:#241536; border:1px solid #3a2658; border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; }
+    .card-grid a:active { transform:scale(.98); }
+  </style>
 </head>
-<body style="background:#150a1e;color:#e9e4f5;font-family:system-ui,sans-serif;margin:0">
-  <main style="max-width:640px;margin:0 auto;padding:40px 24px;text-align:center;box-sizing:border-box">
-    <p style="margin:0 0 8px"><a href="/" style="color:#c9bfe0;text-decoration:none;font-weight:800">K-pop'in 🎮🎶</a></p>
-    <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px">${artist ? `${safeArtist} '${safeTitle}'` : `'${safeTitle}'`} Rhythm Game</h1>
-    <p style="line-height:1.6;color:#c9bfe0;margin:0 0 12px">
+<body>
+  <main style="max-width:720px;margin:0 auto;padding:20px 16px 48px">
+    <p style="margin:0 0 14px"><a href="/" style="color:#c9bfe0;text-decoration:none;font-weight:800;font-size:17px">K-pop'in 🎮🎶</a></p>
+
+    <!-- 히어로: 뮤비 썸네일 + 플레이 버튼, 전체 클릭 시 플레이 진입 -->
+    <a href="${playUrl}" aria-label="Play ${safeTitle} now — free" style="position:relative;display:block;border-radius:20px;overflow:hidden;text-decoration:none;border:1px solid #33204f">
+      ${
+        chart.videoId
+          ? `<img src="https://img.youtube.com/vi/${esc(chart.videoId)}/maxresdefault.jpg" onerror="this.onerror=null;this.src='https://img.youtube.com/vi/${esc(chart.videoId)}/hqdefault.jpg'" alt="${artist ? `${safeArtist} ` : ""}'${safeTitle}' music video thumbnail — play it as a rhythm game on K-pop'in" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#241536" />`
+          : `<img src="${GAMEPLAY_SHOT}" alt="K-pop'in rhythm game gameplay" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#241536" />`
+      }
+      <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+        <span style="width:84px;height:84px;border-radius:50%;background:rgba(21,10,30,.72);border:2px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;padding-left:6px">▶</span>
+      </span>
+      <span style="position:absolute;left:14px;bottom:14px;background:#ff5fa2;color:#fff;font-weight:900;font-size:15px;padding:9px 16px;border-radius:999px">▶ Play free</span>
+    </a>
+
+    <h1 style="font-size:30px;line-height:1.25;margin:20px 0 6px">${artist ? `${safeArtist} '${safeTitle}'` : `'${safeTitle}'`} Rhythm Game</h1>
+    <p style="line-height:1.6;color:#c9bfe0;margin:0 0 14px;font-size:16px">
       Play ${artist ? `${safeArtist} '${safeTitle}'` : `'${safeTitle}'`} as a rhythm game, free in your browser.
       The official music video plays while you tap every beat with your fingers — no install, no app store,
       and it works on your phone and desktop.
     </p>
-    ${stats.length ? `<p style="line-height:1.6;color:#c9bfe0;margin:0 0 20px">${esc(stats.join(" · "))}</p>` : ""}
-    <p style="margin:0 0 28px">
-      <a href="${playUrl}" style="display:inline-block;background:linear-gradient(90deg,#ff5fa2,#a855f7);color:#fff;font-weight:900;text-decoration:none;padding:16px 28px;border-radius:14px;font-size:18px">▶ Play ${safeTitle} now — free</a>
+    ${
+      stats.length
+        ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px">${stats
+            .map((t) => `<span class="chip">${esc(t)}</span>`)
+            .join("")}</div>`
+        : ""
+    }
+    <p style="margin:0 0 30px">
+      <a href="${playUrl}" style="display:block;background:#ff5fa2;color:#fff;font-weight:900;text-decoration:none;padding:18px 28px;border-radius:16px;font-size:20px;text-align:center">▶ Play ${safeTitle} now — free</a>
     </p>
-    <p style="line-height:1.6;color:#c9bfe0;margin:0 0 12px">
-      Every chart on K-pop'in has its own rankings and weekly leaderboard.
-      설치 없이 브라우저에서 즐기는 케이팝 리듬게임 — 뮤직비디오를 보며 비트를 직접 쳐보세요.
-    </p>
+
+    <!-- 게임 소개: 실제 플레이 화면 -->
+    <section style="display:flex;gap:18px;align-items:center;background:#1e1230;border:1px solid #33204f;border-radius:20px;padding:18px;margin:0 0 8px">
+      <img src="${GAMEPLAY_SHOT}" alt="K-pop'in gameplay — notes falling over the music video, tap every beat" loading="lazy" style="width:132px;max-width:38%;border-radius:16px;border:1px solid #33204f;display:block" />
+      <div>
+        <h2 style="font-size:19px;margin:0 0 8px">How it plays</h2>
+        <p style="line-height:1.6;color:#c9bfe0;margin:0;font-size:15px">
+          Notes fall in time with the music video — tap the lanes on the beat to build your combo.
+          Every chart has its own rankings and weekly leaderboard.
+        </p>
+        <p style="line-height:1.6;color:#c9bfe0;margin:10px 0 0;font-size:15px">
+          설치 없이 브라우저에서 즐기는 케이팝 리듬게임 — 뮤직비디오를 보며 비트를 직접 쳐보세요.
+        </p>
+      </div>
+    </section>
     ${
       related.length
-        ? `<h2 style="font-size:18px;margin:28px 0 8px">More ${safeArtist} rhythm game charts</h2>
-    <ul style="list-style:none;padding:0;margin:0;line-height:2">
-          ${songLinks(related)}
-    </ul>`
+        ? `<h2 style="font-size:20px;margin:30px 0 12px">More ${safeArtist} rhythm game charts</h2>
+    <div class="card-grid">${songCards(related)}</div>`
         : ""
     }
     ${
       popular.length
-        ? `<h2 style="font-size:18px;margin:28px 0 8px">Popular K-pop rhythm game charts</h2>
-    <ul style="list-style:none;padding:0;margin:0;line-height:2">
-          ${songLinks(popular)}
-    </ul>`
+        ? `<h2 style="font-size:20px;margin:30px 0 12px">Popular K-pop rhythm game charts</h2>
+    <div class="card-grid">${songCards(popular)}</div>`
         : ""
     }
-    <p style="margin:32px 0 0"><a href="/" style="color:#ff5fa2;font-weight:800">Browse all K-pop songs on K-pop'in</a></p>
+    <p style="margin:34px 0 0;text-align:center"><a href="/" style="color:#ff5fa2;font-weight:800;font-size:17px">Browse all K-pop songs on K-pop'in →</a></p>
   </main>
 </body>
 </html>`);
