@@ -105,6 +105,10 @@
   <div style="height:6px"></div>
   <button id="copyBtn" class="secondary">📋 Copy result</button>
   <pre id="summary">Run the steps above first.</pre>
+  <div id="inAppGuide" style="display:none;background:#2c1a26;border:1px solid #ff4d8d;border-radius:10px;padding:12px;margin-bottom:12px">
+    <p id="inAppGuideText" style="margin:0 0 10px"></p>
+    <button id="copyLinkBtn" class="secondary">📋 Copy game link</button>
+  </div>
   <p class="sub">After this check, try the game again: <a href="https://kpopin.fly.dev/" style="color:#ff4d8d">kpopin.fly.dev</a><br>
   If the video above doesn't play or has no sound here, try opening this page in Chrome or Safari — some in-app browsers (Instagram/Facebook) block video sound.</p>
 </div>
@@ -311,6 +315,27 @@ $("sendBtn").addEventListener("click", async ()=>{
     $("sendStatus").textContent = "Send failed (" + e.message + "). Please use Copy result and DM it instead.";
     $("sendBtn").disabled = false;
   }
+});
+/* In-app guidance — only when a step actually failed (no pre-warning) */
+function maybeShowInAppGuide(){
+  const a = log.answers || {};
+  const failed = a.beepHeard===false || a.diagHeard===false || a.diagMoving===false || a.gameHeard===false;
+  const name = log.device.inAppName || "";
+  if (!failed || !name) { $("inAppGuide").style.display = "none"; return; }
+  const where = {
+    "google-app": "You're inside the Google app's browser, which often blocks game sound. Please open Chrome and go to kpopin.fly.dev directly.",
+    "instagram": "You're inside Instagram's browser, which often blocks game sound. Please open Chrome or Safari and go to kpopin.fly.dev directly.",
+    "facebook": "You're inside Facebook's browser, which often blocks game sound. Please open Chrome or Safari and go to kpopin.fly.dev directly.",
+    "kakaotalk": "You're inside KakaoTalk's browser, which often blocks game sound. Please open Chrome or Safari and go to kpopin.fly.dev directly.",
+    "naver": "You're inside the Naver app's browser, which often blocks game sound. Please open Chrome or Safari and go to kpopin.fly.dev directly.",
+  }[name] || "You're inside an app's built-in browser, which often blocks game sound. Please open Chrome or Safari and go to kpopin.fly.dev directly.";
+  $("inAppGuideText").textContent = "💡 " + where;
+  $("inAppGuide").style.display = "block";
+}
+document.querySelectorAll(".heardBtn").forEach(b=>b.addEventListener("click", maybeShowInAppGuide));
+$("copyLinkBtn").addEventListener("click", async ()=>{
+  try { await navigator.clipboard.writeText("https://kpopin.fly.dev/"); $("copyLinkBtn").textContent = "✅ Copied! Paste it in Chrome/Safari"; }
+  catch(e){ $("copyLinkBtn").textContent = "Copy failed — type kpopin.fly.dev in Chrome/Safari"; }
 });
 refreshSummary();
 </script>

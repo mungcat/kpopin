@@ -682,9 +682,29 @@ export default function GamePage() {
       onClick={(e) => e.stopPropagation()}
     >
       {inAppBrowser && (
-        <p className="text-white/50 text-[11px] leading-relaxed mb-3">
-          {t("앱 안 브라우저에서 영상 소리가 막히는 경우가 있어요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")}
-        </p>
+        <div className="mb-3">
+          <p className="text-white/60 text-[11px] leading-relaxed mb-2">
+            {inAppName === "google-app"
+              ? t("구글 앱 안 브라우저에서는 게임 소리가 막히는 경우가 많아요. 크롬으로 kpopin.fly.dev 를 직접 열어보세요.")
+              : inAppName === "instagram"
+                ? t("인스타그램 안 브라우저에서는 게임 소리가 막히는 경우가 많아요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")
+                : inAppName === "kakaotalk"
+                  ? t("카카오톡 안 브라우저에서는 게임 소리가 막히는 경우가 많아요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")
+                  : inAppName === "naver"
+                    ? t("네이버 앱 안 브라우저에서는 게임 소리가 막히는 경우가 많아요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")
+                    : t("앱 안 브라우저에서 영상 소리가 막히는 경우가 있어요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")}
+          </p>
+          <button
+            onClick={() => {
+              void navigator.clipboard?.writeText("https://kpopin.fly.dev/").catch(() => {});
+            }}
+            className="px-4 py-2 rounded-full border border-white/15 bg-white/5 text-white/70 text-[11px] font-bold tracking-widest"
+            style={{ touchAction: "manipulation" }}
+            data-testid="copy-game-link"
+          >
+            {t("📋 게임 링크 복사")}
+          </button>
+        </div>
       )}
       {reportState === "sent" ? (
         <p className="text-emerald-300 text-xs font-bold" data-testid="bug-report-sent">
