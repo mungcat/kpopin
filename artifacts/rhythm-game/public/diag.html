@@ -51,10 +51,22 @@
 
 <div class="card">
   <h2>Result</h2>
+  <p>Send this check to the developer so we can fix it. We only collect what's shown
+  below: device/browser info, whether the beep and video played, player state and
+  error codes. No name, email, or IP address is stored.</p>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:15px">
+    <input type="checkbox" id="consent" style="width:22px;height:22px;margin-top:2px">
+    <span>I agree to send the diagnostic info above.</span>
+  </label>
+  <input id="note" type="text" maxlength="200" placeholder="One-line note (optional) — e.g. video plays but no sound"
+    style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2c2c3e;background:#0d0d14;color:#f2f2f7;margin-bottom:10px;font-size:15px">
+  <button id="sendBtn" disabled style="opacity:.45">🐞 Send bug report</button>
+  <p id="sendStatus" class="sub" style="margin-top:8px"></p>
+  <div style="height:6px"></div>
   <button id="copyBtn" class="secondary">📋 Copy result</button>
   <pre id="summary">Run the steps above first.</pre>
   <p class="sub">After this check, try the game again: <a href="https://kpopin.fly.dev/" style="color:#ff4d8d">kpopin.fly.dev</a><br>
-  Tip: if you opened the game inside Instagram/Facebook, open it in Chrome or Safari instead — in-app browsers often block video sound.</p>
+  If the video above doesn't play or has no sound here, try opening this page in Chrome or Safari — some in-app browsers (Instagram/Facebook) block video sound.</p>
 </div>
 
 <script>
@@ -170,6 +182,47 @@ $("copyBtn").addEventListener("click", async ()=>{
   refreshSummary();
   try { await navigator.clipboard.writeText($("summary").textContent); $("copyBtn").textContent = "✅ Copied! Paste it in your message"; }
   catch(e){ $("copyBtn").textContent = "Copy failed — screenshot this page instead"; }
+});
+/* Bug report — consent-based, never automatic */
+$("consent").addEventListener("change", e=>{
+  $("sendBtn").disabled = !e.target.checked;
+  $("sendBtn").style.opacity = e.target.checked ? "1" : ".45";
+});
+$("sendBtn").addEventListener("click", async ()=>{
+  if (!$("consent").checked) return;
+  const yt = log.youtube || {};
+  const symptom = (yt.state===1 && yt.isMuted) ? "no-sound"
+    : (yt.errorCode!=null || !(yt.currentTime>0)) ? "video-stopped" : "other";
+  $("sendBtn").disabled = true;
+  $("sendStatus").textContent = "Sending…";
+  try {
+    const r = await fetch("/api/bug-report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        consent: true,
+        source: "diag",
+        symptom,
+        videoId: "Ki9A3JdXR9A",
+        title: "diag check",
+        userAgent: log.device.userAgent || navigator.userAgent,
+        platform: log.device.platform || "",
+        inAppBrowser: !!log.device.inAppBrowser,
+        playerState: typeof yt.state==="number" ? yt.state : null,
+        errorCode: typeof yt.errorCode==="number" ? yt.errorCode : null,
+        currentTime: typeof yt.currentTime==="number" ? yt.currentTime : null,
+        muted: typeof yt.isMuted==="boolean" ? yt.isMuted : null,
+        volume: typeof yt.volume==="number" ? yt.volume : null,
+        note: $("note").value.slice(0,200)
+      })
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    $("sendStatus").textContent = "✅ Sent. Thank you — this helps us fix it.";
+    $("sendBtn").textContent = "✅ Report sent";
+  } catch(e){
+    $("sendStatus").textContent = "Send failed (" + e.message + "). Please use Copy result and DM it instead.";
+    $("sendBtn").disabled = false;
+  }
 });
 refreshSummary();
 </script>

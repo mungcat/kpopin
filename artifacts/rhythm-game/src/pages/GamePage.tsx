@@ -133,6 +133,21 @@ export default function GamePage() {
   const [stalled, setStalled] = useState(false);
   /** 🔇 유튜브 iframe 이 **음소거 상태로 재생**되면 곡 소리가 아예 안 난다(2026-11-07 사용자 신고) */
   const [audioMuted, setAudioMuted] = useState(false);
+  /** 음소거가 자동 복구로 안 풀리고 오래 남아 있는 상태 — 그때만 안내+리포트 버튼 노출 */
+  const [mutedStuck, setMutedStuck] = useState(false);
+  /** 🐞 버그 리포트 전송 상태 (동의 후에만 전송, 자동 전송 없음) */
+  const [reportState, setReportState] = useState<"idle" | "consent" | "sending" | "sent" | "error">("idle");
+  const [reportConsent, setReportConsent] = useState(false);
+  const reportSymptomRef = useRef<"no-sound" | "video-stopped">("no-sound");
+  /**
+   * 인앱 브라우저(인스타/페북 등) 여부 — **사전 경고에는 쓰지 않는다.**
+   * 인앱에서도 잘 되는 경우가 많으므로, 실제로 재생/소리 실패가 감지된
+   * 오버레이 안에서만 "크롬/사파리로 열기" 안내와 함께 쓴다 (2026-12-19 사용자 지시).
+   */
+  const inAppBrowser = useMemo(
+    () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|KAKAOTALK|Twitter/i.test(navigator.userAgent),
+    [],
+  );
 
   /**
    * 🔇 소리 강제 복구 — 앱은 지금까지 플레이어의 mute 상태를 **전혀 관리하지 않았다**.
@@ -150,7 +165,8 @@ export default function GamePage() {
       const inner = (p.getInternalPlayer?.() as YouTubePlayer | null) ?? p;
       inner.setVolume?.(100);
       if (inner.isMuted?.()) inner.unMute?.();
-      return !inner.isMuted?.();
+      const vol = (inner as { getVolume?: () => number }).getVolume?.();
+      return !inner.isMuted?.() && vol !== 0;
     } catch {
       return true; // 예외 = 판정 불가 → 경고를 띄우지 않는다
     }
@@ -427,18 +443,24 @@ export default function GamePage() {
   useEffect(() => {
     if (!gameStarted || videoFallback || mode !== "playing") {
       setAudioMuted(false);
+      setMutedStuck(false);
       return;
     }
     // ⚠️ unMute 직후 바로 확인하면 'false' 로 보이는 경우가 있다(브라우저가 잠시 뒤 다시 mute).
     //    → 2틱 연속 정상일 때만 '복구됨'으로 본다. 감시는 20초까지(광고 뒤 mute 잔존 대비).
     let tries = 0;
     let okStreak = 0;
+    // ⚠️ 예전엔 20초에서 감시를 끊었다 — 광고 뒤/중간에 다시 muted 가 되면
+    //    '소리 켜기' 버튼조차 안 떠서 무음으로 끝까지 가는 신고가 있었다(2026-12-19).
+    //    → 곡이 도는 동안 계속 감시한다(1초 간격, 비용 무시 가능).
     const timer = window.setInterval(() => {
       tries += 1;
       const ok = forceSound();
       okStreak = ok ? okStreak + 1 : 0;
       setAudioMuted(!ok || okStreak < 2);
-      if (tries >= 20) window.clearInterval(timer);
+      // 6초 넘게 자동 복구가 안 되면 '막힌 상태'로 보고 안내+리포트 버튼을 띄운다
+      setMutedStuck(!ok && tries >= 6);
+      if (ok && okStreak >= 2) setMutedStuck(false);
     }, 1000);
     if (!forceSound()) setAudioMuted(true);
     return () => window.clearInterval(timer);
@@ -506,6 +528,59 @@ export default function GamePage() {
     return () => window.clearInterval(timer);
   }, [gameStarted, videoId, mode, setGameStarted, captureStep, forceSound]);
 
+  /**
+   * 🐞 버그 리포트 전송 — **사용자 탭 + 동의 체크 후에만** 보낸다(자동 전송 금지).
+   * 수집 항목은 진단 최소치만: 기기/브라우저, 인앱 여부, 곡, 증상, 플레이어 상태.
+   * 이름·이메일·IP는 보내지도 저장하지도 않는다(서버도 화이트리스트로 거른다).
+   */
+  const sendBugReport = useCallback(async () => {
+    if (!reportConsent || reportState === "sending" || reportState === "sent") return;
+    setReportState("sending");
+    let playerState: number | null = null;
+    let muted: boolean | null = null;
+    let volume: number | null = null;
+    try {
+      const p = playerRef.current as unknown as {
+        getPlayerState?: () => number;
+        isMuted?: () => boolean;
+        getVolume?: () => number;
+        getInternalPlayer?: () => { getPlayerState?: () => number; isMuted?: () => boolean; getVolume?: () => number } | null;
+      } | null;
+      const inner = p?.getInternalPlayer?.() ?? p;
+      playerState = inner?.getPlayerState?.() ?? null;
+      muted = inner?.isMuted?.() ?? null;
+      volume = inner?.getVolume?.() ?? null;
+    } catch {
+      /* 판정 불가 — null 로 보낸다 */
+    }
+    try {
+      const r = await fetch("/api/bug-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          consent: true,
+          source: "game",
+          symptom: reportSymptomRef.current,
+          videoId: videoId ?? "",
+          title: videoTitle ?? "",
+          userAgent: navigator.userAgent,
+          platform: navigator.platform ?? "",
+          inAppBrowser,
+          playerState,
+          errorCode: null,
+          currentTime: useGameStore.getState().currentTime ?? null,
+          muted,
+          volume,
+          note: "",
+        }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      setReportState("sent");
+    } catch {
+      setReportState("error");
+    }
+  }, [reportConsent, reportState, videoId, videoTitle, inAppBrowser]);
+
   const handleBack = () => {
     resetGame();
     setMode("menu");
@@ -569,6 +644,71 @@ export default function GamePage() {
    *   미리 cue 해 두면 '다음 곡'을 누를 때 거의 즉시 재생된다(사전 버퍼링). 일반 플레이 중엔 항상 현재 곡.
    */
   const playerVideoId = mode === "result" ? precueVideoId ?? videoId : videoId;
+
+  /**
+   * 🐞 실패가 실제로 감지된 오버레이 안에서만 보여주는 안내+리포트 UI.
+   * 인앱 브라우저라는 이유만으로 사전 경고를 띄우지 않는다(인앱에서도 잘 되는 경우 많음).
+   */
+  const renderBugReport = (symptom: "no-sound" | "video-stopped") => (
+    <div
+      className="mt-4 px-5 max-w-xs text-center"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {inAppBrowser && (
+        <p className="text-white/50 text-[11px] leading-relaxed mb-3">
+          {t("앱 안 브라우저에서 영상 소리가 막히는 경우가 있어요. 크롬이나 사파리로 kpopin.fly.dev 를 직접 열어보세요.")}
+        </p>
+      )}
+      {reportState === "sent" ? (
+        <p className="text-emerald-300 text-xs font-bold" data-testid="bug-report-sent">
+          {t("✅ 리포트를 보냈어요. 감사합니다!")}
+        </p>
+      ) : reportState === "consent" || reportState === "sending" || reportState === "error" ? (
+        <div className="text-left">
+          <p className="text-white/50 text-[11px] leading-relaxed mb-2">
+            {t("기기/브라우저 정보와 재생 상태만 보냅니다. 이름·이메일·IP는 저장하지 않아요.")}
+          </p>
+          <label className="flex items-start gap-2 text-white/70 text-xs mb-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={reportConsent}
+              onChange={(e) => setReportConsent(e.target.checked)}
+              className="mt-0.5 w-4 h-4"
+              data-testid="bug-report-consent"
+            />
+            <span>{t("위 진단 정보 전송에 동의합니다")}</span>
+          </label>
+          <button
+            disabled={!reportConsent || reportState === "sending"}
+            onClick={() => void sendBugReport()}
+            className="w-full px-5 py-2.5 rounded-full bg-pink-500/80 text-white text-xs font-bold tracking-widest disabled:opacity-40"
+            style={{ touchAction: "manipulation" }}
+            data-testid="bug-report-send"
+          >
+            {reportState === "sending" ? t("보내는 중…") : t("🐞 버그 리포트 보내기")}
+          </button>
+          {reportState === "error" && (
+            <p className="text-red-300 text-[11px] mt-2 text-center">
+              {t("전송에 실패했어요. 다시 눌러주세요.")}
+            </p>
+          )}
+        </div>
+      ) : (
+        <button
+          onClick={() => {
+            reportSymptomRef.current = symptom;
+            setReportState("consent");
+          }}
+          className="px-4 py-2 rounded-full border border-white/15 bg-white/5 text-white/50 text-[11px] font-bold tracking-widest"
+          style={{ touchAction: "manipulation" }}
+          data-testid="bug-report-open"
+        >
+          {t("🐞 안 되면 버그 리포트 보내기")}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -785,6 +925,18 @@ export default function GamePage() {
                 {t("영상 없이 플레이")}
               </button>
               <p className="text-white/20 text-[10px] mt-2">{t("멜로디 없이 채보만 진행됩니다")}</p>
+              {renderBugReport("video-stopped")}
+            </div>
+          )}
+
+          {/* 🔇 소리가 자동 복구로 안 풀릴 때만 — 안내+리포트 (사전 경고 아님) */}
+          {gameStarted && mutedStuck && (
+            <div
+              className="absolute left-1/2 -translate-x-1/2 bottom-24 z-20 flex flex-col items-center select-none rounded-2xl border border-white/15 bg-[#150a1e]/90 backdrop-blur-md px-4 py-3 shadow-[0_0_30px_rgba(0,0,0,0.5)]"
+              data-testid="muted-stuck-banner"
+            >
+              <p className="text-white/80 text-xs font-bold">{t("🔇 소리가 안 나오고 있어요")}</p>
+              {renderBugReport("no-sound")}
             </div>
           )}
 
