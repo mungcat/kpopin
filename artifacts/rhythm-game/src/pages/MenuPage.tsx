@@ -395,8 +395,9 @@ export default function MenuPage() {
     setLoadingTop(true);
     setLoadingAll(true);
     Promise.all([
-      fetch(apiUrl("/charts/top")).then((r) => r.json()),
-      fetch(apiUrl("/charts")).then((r) => r.json()),
+      // 추천 직후 홈으로 돌아왔을 때 카드 수치가 바로 반영되도록 HTTP 캐시를 쓰지 않는다
+      fetch(apiUrl("/charts/top"), { cache: "no-store" }).then((r) => r.json()),
+      fetch(apiUrl("/charts"), { cache: "no-store" }).then((r) => r.json()),
     ])
       .then(([top, all]) => {
         setCommunityTopCharts(Array.isArray(top) ? top : []);

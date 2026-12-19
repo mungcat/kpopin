@@ -180,13 +180,21 @@ function decodeChartDataFromShareUrl(shareUrl: string): string | null {
   }
 }
 
-/** 주차 키: 일요일 시작 기준 (기존 로직과 동일하게 유지) */
-function getWeekKey(): string {
-  const now = new Date();
-  const sunday = new Date(now);
-  sunday.setDate(now.getDate() - now.getDay());
-  sunday.setHours(0, 0, 0, 0);
-  const weekNum = Math.floor(sunday.getTime() / (7 * 24 * 60 * 60 * 1000));
+/**
+ * 주차 키: **KST 일요일 00:00 시작** 기준.
+ * ⚠️ 2026-12-20: 서버 컨테이너는 UTC라 로컬 시간으로 계산하면 일요일 00:00~09:00 KST에
+ *    프런트(KST 기기)와 주차 키가 어긋났다 — 추천은 옛 주 버킷에 기록되는데 카드는
+ *    새 주 버킷을 조회해 0으로 보였다. 프런트 utils/week.ts와 동일한 KST 고정 식으로 통일.
+ *    주번호 자체는 기존과 연속된다(2026-12-13 주 = W2971, 12-20 주 = W2972).
+ */
+function getWeekKey(nowMs: number = Date.now()): string {
+  const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+  const sundayUtc = Date.UTC(
+    kst.getUTCFullYear(),
+    kst.getUTCMonth(),
+    kst.getUTCDate() - kst.getUTCDay(),
+  );
+  const weekNum = Math.floor(sundayUtc / (7 * 24 * 60 * 60 * 1000));
   return `W${weekNum}`;
 }
 
