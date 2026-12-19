@@ -8,7 +8,7 @@ import { makeFavorite, toggleFavorite } from "../utils/favorites";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FULL_CHART_SEC } from "./FullBadge";
 import { ytThumbUrl } from "../utils/thumbFit";
-import { matchChart, normSearch, searchTokens } from "../utils/search";
+import { matchArtistName, matchChart, normSearch, searchTokens } from "../utils/search";
 
 /**
  * 🎧 플레이리스트 탭 (2026-10-24 신설) — 사용자 확정 사양
@@ -150,30 +150,30 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
   };
   const visibleCharts = useMemo(() => dedupeSameSong(charts), [charts]);
 
-  /** 검색어까지 반영한 기준 집합(칩 개수 계산용) */
-  const baseSet = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    if (!s) return visibleCharts;
-    return visibleCharts.filter(
-      (c) =>
-        (c.title || "").toLowerCase().includes(s) || (c.artist || "").toLowerCase().includes(s),
-    );
-  }, [visibleCharts, q]);
+  /** 둘러보기 기준 집합 — 같은 곡 중복 제외본(목록 표시용) */
+  const baseSet = visibleCharts;
 
+  /**
+   * 🔢 개수 표시는 **실제 발행 수**(서버 목록 전체) 기준 (2026-12-19 종호님 신고:
+   * "풀송 리스트가 전체 발행된 컨텐츠 개수랑 안맞는거같다")
+   * 예전엔 중복 제거본으로 세서 전체 344곡인데 261, 풀송 45곡인데 34로 보였다.
+   * 목록 자체는 같은 곡 연속 노출 방지를 위해 중복을 제외하되, 개수는 발행 수로 보여주고
+   * 목록 헤더에 표시 곡 수를 따로 적는다.
+   */
   const counts = useMemo(() => {
     let long = 0;
     let short = 0;
     let k5 = 0;
     let k7 = 0;
-    for (const c of baseSet) {
+    for (const c of charts) {
       const k = c.durationSec == null ? null : c.durationSec >= LONG_FORM_SEC ? "long" : "short";
       if (k === "long") long++;
       else if (k === "short") short++;
       if ((c.keyMode ?? 5) === 5) k5++;
       else k7++;
     }
-    return { all: baseSet.length, long, short, k5, k7 };
-  }, [baseSet]);
+    return { all: charts.length, long, short, k5, k7 };
+  }, [charts]);
 
   /** 필터+정렬 적용 목록 */
   const browse = useMemo(() => {
@@ -227,23 +227,42 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     onPlay(items[0].videoId, items[0].id);
   };
 
-  /** 인기 아티스트 — 플레이 + 추천 합계 상위 (사용자 확정 기준) */
+  /**
+   * 🏆 아티스트 랭킹 — 썸네일 블록, 인기도(플레이+추천 합계) 순 (2026-12-19 종호님 요청:
+   * "아티스트 랭킹도 섬네일하고 인기도 블록으로 정렬되고 누르면 플레이 리스트가 나오는 방식")
+   * 대표 썸네일 = 그 아티스트에서 가장 인기 있는 곡의 MV. 곡 수는 눌렀을 때 나오는
+   * 목록(중복 제외본)과 같은 기준으로 센다.
+   */
+  const [showAllArtists, setShowAllArtists] = useState(false);
   const popularArtists = useMemo(() => {
-    const agg = new Map<string, { score: number; plays: number; likes: number }>();
+    const agg = new Map<
+      string,
+      { score: number; plays: number; likes: number; count: number; topVideoId: string | null; topScore: number }
+    >();
     for (const c of charts) {
       const a = (c.artist || "").trim();
       if (!a || a.toLowerCase() === "unknown") continue;
-      const cur = agg.get(a) ?? { score: 0, plays: 0, likes: 0 };
+      const cur =
+        agg.get(a) ?? { score: 0, plays: 0, likes: 0, count: 0, topVideoId: null, topScore: -1 };
       cur.plays += c.plays ?? 0;
-      cur.likes += c.likes ?? 0; // 누적 추천수
-      cur.score += (c.plays ?? 0) + (c.likes ?? 0); // 정렬 기준은 기존과 동일(플레이+누적 좋아요)
+      cur.likes += c.likes ?? 0;
+      cur.score += (c.plays ?? 0) + (c.likes ?? 0);
+      const songScore = (c.plays ?? 0) + (c.likes ?? 0);
+      if (c.videoId && songScore > cur.topScore) {
+        cur.topScore = songScore;
+        cur.topVideoId = c.videoId;
+      }
       agg.set(a, cur);
+    }
+    for (const c of visibleCharts) {
+      const a = (c.artist || "").trim();
+      const cur = agg.get(a);
+      if (cur) cur.count++;
     }
     return [...agg.entries()]
       .sort((x, y) => y[1].score - x[1].score)
-      .slice(0, 12)
-      .map(([artist, v]) => ({ artist, score: v.score, plays: v.plays, likes: v.likes }));
-  }, [charts]);
+      .map(([artist, v]) => ({ artist, ...v }));
+  }, [charts, visibleCharts]);
 
   /**
    * 🔎 검색 (2026-11-29 종호님 신고로 전면 교체)
@@ -255,9 +274,23 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
    *     찾고 싶은 곡이 있으면 필터와 무관하게 나와야 한다 — 필터는 '둘러보기'에만 적용.
    */
   const qTokens = useMemo(() => searchTokens(q), [q]);
+  const [searchLimit, setSearchLimit] = useState(40);
+  useEffect(() => setSearchLimit(40), [q]);
+  /** 검색 결과 — 인기순 정렬, 개수는 전체를 보여주고 목록만 더보기로 늘린다(예전엔 40개에서 잘렸다) */
   const searchResults = useMemo(
-    () => (qTokens.length ? visibleCharts.filter((c) => matchChart(c, qTokens)).slice(0, 40) : []),
+    () =>
+      qTokens.length
+        ? visibleCharts
+            .filter((c) => matchChart(c, qTokens))
+            .slice()
+            .sort((a, b) => (b.plays ?? 0) + (b.likes ?? 0) - ((a.plays ?? 0) + (a.likes ?? 0)))
+        : [],
     [visibleCharts, qTokens],
+  );
+  /** 검색어에 걸리는 아티스트 블록 (한글↔영문 별칭 포함) */
+  const searchArtists = useMemo(
+    () => (qTokens.length ? popularArtists.filter((a) => matchArtistName(a.artist, qTokens)) : []),
+    [popularArtists, qTokens],
   );
 
   /** 🎚️ 카테고리 필터 바 — 종호님 UI 취향: 섹션 제목 바로 아래 **풀폭·고대비(그라디언트)** */
@@ -456,6 +489,65 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     );
   };
 
+  /** 🏆 아티스트 랭킹 블록 — 대표 썸네일 + 순위 + 곡 수 + 인기도. 누르면 그 아티스트 플레이리스트 */
+  const ArtistBlock = ({
+    artist,
+    rank,
+    count,
+    plays,
+    likes,
+    topVideoId,
+  }: {
+    artist: string;
+    rank?: number;
+    count: number;
+    plays: number;
+    likes: number;
+    topVideoId: string | null;
+  }) => (
+    <button
+      onClick={() => setDepth({ kind: "artist", artist })}
+      data-testid="artist-rank-block"
+      className="text-left rounded-2xl overflow-hidden bg-white/4 border border-white/8 hover:border-violet-400/40 transition-all active:scale-[0.99]"
+      style={{ touchAction: "manipulation" }}
+    >
+      <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+        {topVideoId ? (
+          <Thumb
+            src={thumbUrl(topVideoId)}
+            alt={artist}
+            vertical={verticalSet.has(topVideoId)}
+            videoId={topVideoId}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-white/5" />
+        )}
+        {rank !== undefined && (
+          <span
+            className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-black text-white"
+            style={{ background: "rgba(0,0,0,0.55)" }}
+          >
+            {rank}
+          </span>
+        )}
+      </div>
+      <div className="p-2">
+        <p className="text-white text-[12px] font-black truncate">{artist}</p>
+        <p className="text-white/40 text-[10px] mt-0.5 flex items-center gap-1.5">
+          <span>{t("{n}곡", { n: count })}</span>
+          <span className="ml-auto flex items-center gap-0.5">
+            <Play className="w-2.5 h-2.5" />
+            {plays.toLocaleString()}
+          </span>
+          <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
+            <ThumbsUp className="w-2.5 h-2.5" />
+            {likes.toLocaleString()}
+          </span>
+        </p>
+      </div>
+    </button>
+  );
+
   const BackBar = ({ label, count }: { label: string; count?: number }) => (
     <div className="flex items-center gap-3 pb-2 border-b border-white/8">
       <button
@@ -574,21 +666,48 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
 
       {q.trim() ? (
         <div className="flex flex-col gap-2">
+          {searchArtists.length > 0 && (
+            <>
+              <h3 className="text-white/50 text-[11px] font-bold tracking-widest uppercase">
+                {t("아티스트")} ({searchArtists.length})
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {searchArtists.map((a) => (
+                  <ArtistBlock key={a.artist} artist={a.artist} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} />
+                ))}
+              </div>
+            </>
+          )}
+          <h3 className="text-white/50 text-[11px] font-bold tracking-widest uppercase mt-1">
+            {t("곡")} ({searchResults.length})
+          </h3>
           {searchResults.length === 0 ? (
             <p className="text-center text-white/25 text-xs py-8" data-testid="playlist-no-results">
               {t("검색 결과가 없어요")}
             </p>
           ) : (
-            searchResults.map((c) => (
-              <Card
-                key={c.id}
-                chart={c}
-                videoId={c.videoId}
-                chartId={c.id}
-                title={c.title}
-                artist={c.artist}
-              />
-            ))
+            <>
+              {searchResults.slice(0, searchLimit).map((c) => (
+                <Card
+                  key={c.id}
+                  chart={c}
+                  videoId={c.videoId}
+                  chartId={c.id}
+                  title={c.title}
+                  artist={c.artist}
+                />
+              ))}
+              {searchResults.length > searchLimit && (
+                <button
+                  onClick={() => setSearchLimit(searchLimit + 40)}
+                  data-testid="search-more"
+                  className="w-full py-2.5 rounded-xl bg-white/4 border border-white/8 text-white/60 text-[11px] font-bold hover:border-violet-400/30 transition-all"
+                  style={{ touchAction: "manipulation" }}
+                >
+                  {t("더 보기")} ({searchResults.length - searchLimit})
+                </button>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -596,34 +715,31 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
           {/* 🎚️ 곡 찾아보기는 **내 플레이리스트 아래**로 이동 (2026-11-08 종호님: "곡찾아보기는 마이플레이 리스트 밑으로 보내") */}
           {popularArtists.length > 0 && (
             <section data-testid="playlist-popular-artists">
-              <h3 className="text-white/50 text-[11px] font-bold tracking-widest uppercase mb-2">
-                {t("인기 아티스트")}
-              </h3>
-              <div className="flex gap-2 flex-wrap">
-                {popularArtists.map(({ artist, score, plays, likes }) => (
-                  <button
-                    key={artist}
-                    onClick={() => setDepth({ kind: "artist", artist })}
-                    data-testid="popular-artist-chip"
-                    className="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/70 text-[11px] font-bold hover:border-violet-400/40 hover:text-white transition-all"
-                    style={{ touchAction: "manipulation" }}
-                  >
-                    {artist}
-                    {/* 📊 홈 카드와 같은 톤 — 누적 추천수 + 토탈 플레이 합계 (2026-11-29) */}
-                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
-                      <span className="inline-flex items-center gap-0.5 text-white/30 text-[9px]">
-                        <Play className="w-2.5 h-2.5" />
-                        {plays.toLocaleString()}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-yellow-400 text-[9px] font-bold">
-                        <ThumbsUp className="w-2.5 h-2.5" />
-                        {likes}
-                      </span>
-                    </span>
-                    <span className="sr-only">{score}</span>
-                  </button>
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="text-white/50 text-[11px] font-bold tracking-widest uppercase">
+                  {t("아티스트 랭킹")}
+                </h3>
+                <span className="ml-auto text-white/30 text-[10px]">
+                  {t("전체 {n}명", { n: popularArtists.length })}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {(showAllArtists ? popularArtists : popularArtists.slice(0, 12)).map((a, i) => (
+                  <ArtistBlock key={a.artist} artist={a.artist} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} rank={i + 1} />
                 ))}
               </div>
+              {popularArtists.length > 12 && (
+                <button
+                  onClick={() => setShowAllArtists(!showAllArtists)}
+                  data-testid="artist-rank-more"
+                  className="w-full mt-2 py-2.5 rounded-xl bg-white/4 border border-white/8 text-white/60 text-[11px] font-bold hover:border-violet-400/30 transition-all"
+                  style={{ touchAction: "manipulation" }}
+                >
+                  {showAllArtists
+                    ? t("접기")
+                    : `${t("아티스트 전체 보기")} (${popularArtists.length})`}
+                </button>
+              )}
             </section>
           )}
 
@@ -704,9 +820,12 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
                 {t("곡 찾아보기")}
               </h3>
               <span className="ml-auto text-white/30 text-[10px]" data-testid="browse-count">
-                {t("{n}곡", { n: browse.length })}
+                {t("전체 {all}곡 · 풀송 {long}곡", { all: counts.all, long: counts.long })}
               </span>
             </div>
+            <p className="text-white/30 text-[10px] mb-2" data-testid="browse-shown-count">
+              {t("{n}곡 표시 (같은 곡 중복 제외)", { n: browse.length })}
+            </p>
             {FilterBar()}
             {/* 🎧 필터·정렬된 목록 전곡 재생 (2026-11-09 종호님: "풀버전만 필터 걸었으면 풀버전만 전곡재생")
                 · 대상 = 화면에 보이는 `limit` 이 아니라 **필터·정렬을 통과한 전체**(browse)

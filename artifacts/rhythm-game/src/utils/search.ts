@@ -156,3 +156,11 @@ export function matchChart(c: SearchableChart, tokens: string[]): boolean {
   const h = chartHaystack(c);
   return tokens.every((t) => h.includes(t));
 }
+
+/** 아티스트명 자체(한글↔영문 별칭 포함)가 검색 토큰에 매칭되는지 — 아티스트 블록 검색용 */
+export function matchArtistName(artist: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return false;
+  const key = normSearch(artist ?? "");
+  const h = key + (ALIAS_INDEX[key] ?? []).join("");
+  return tokens.every((t) => h.includes(t));
+}
