@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>K-pop'in — Video/Sound Check</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0d0d14; color:#f2f2f7; margin:0; padding:16px; line-height:1.5; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { color:#a7a7b8; margin:0 0 16px; font-size:14px; }
+  .card { background:#1a1a26; border:1px solid #2c2c3e; border-radius:14px; padding:14px; margin-bottom:14px; }
+  .card h2 { font-size:16px; margin:0 0 8px; }
+  button { background:#ff4d8d; color:#fff; border:0; border-radius:999px; padding:14px 20px; font-size:16px; font-weight:700; width:100%; cursor:pointer; }
+  button:active { opacity:.8; }
+  button.secondary { background:#2c2c3e; }
+  pre { background:#0d0d14; border:1px solid #2c2c3e; border-radius:10px; padding:10px; font-size:12px; white-space:pre-wrap; word-break:break-all; max-height:320px; overflow:auto; }
+  #playerWrap { position:relative; width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden; }
+  #playerWrap iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .ok { color:#4ade80; } .bad { color:#f87171; } .warn { color:#facc15; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+</style>
+</head>
+<body>
+<h1>🎮 K-pop'in — Video / Sound Check</h1>
+<p class="sub">If the game video doesn't play or has no sound, run these 3 steps and send us a screenshot of this page (or tap "Copy result").</p>
+
+<div class="card">
+  <h2>Step 1 — Your device</h2>
+  <pre id="device">checking…</pre>
+</div>
+
+<div class="card">
+  <h2>Step 2 — Sound unlock test</h2>
+  <p>Tap the button. You should hear a short beep.</p>
+  <button id="toneBtn">🔊 Tap to play a beep</button>
+  <pre id="toneLog">not tested yet</pre>
+</div>
+
+<div class="card">
+  <h2>Step 3 — YouTube video test</h2>
+  <p>Tap play. The video should move <b>and</b> have sound.</p>
+  <div id="playerWrap"><div id="player"></div></div>
+  <div style="height:10px"></div>
+  <div class="row">
+    <button id="playBtn">▶️ Play video</button>
+    <button id="unmuteBtn" class="secondary">🔊 Force sound on</button>
+  </div>
+  <pre id="ytLog">loading YouTube player…</pre>
+</div>
+
+<div class="card">
+  <h2>Result</h2>
+  <button id="copyBtn" class="secondary">📋 Copy result</button>
+  <pre id="summary">Run the steps above first.</pre>
+  <p class="sub">After this check, try the game again: <a href="https://kpopin.fly.dev/" style="color:#ff4d8d">kpopin.fly.dev</a><br>
+  Tip: if you opened the game inside Instagram/Facebook, open it in Chrome or Safari instead — in-app browsers often block video sound.</p>
+</div>
+
+<script>
+const log = { device:{}, tone:{}, youtube:{ events:[] }, network:{} };
+const $ = id => document.getElementById(id);
+const show = (id,obj)=>{ $(id).textContent = typeof obj==="string" ? obj : JSON.stringify(obj,null,2); refreshSummary(); };
+function refreshSummary(){
+  $("summary").textContent =
+    "K-pop'in diag " + new Date().toISOString() + "\n" +
+    JSON.stringify(log,null,2);
+}
+
+/* Step 1: device */
+(function(){
+  const ua = navigator.userAgent;
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB|Line\/|KAKAOTALK|Twitter/i.test(ua);
+  log.device = {
+    userAgent: ua,
+    platform: navigator.platform,
+    language: navigator.language,
+    screen: screen.width + "x" + screen.height,
+    touch: "ontouchstart" in window,
+    inAppBrowser: inApp,
+    online: navigator.onLine,
+    connection: navigator.connection ? (navigator.connection.effectiveType||"") : "unknown",
+    audioContext: !!(window.AudioContext||window.webkitAudioContext),
+    mediaSession: "mediaSession" in navigator
+  };
+  show("device", log.device);
+  const t0 = performance.now();
+  fetch("/api/healthz").then(r=>r.json()).then(j=>{
+    log.network.healthz = j.status; log.network.healthzMs = Math.round(performance.now()-t0);
+    refreshSummary();
+  }).catch(e=>{ log.network.healthz = "FAIL: "+e.message; refreshSummary(); });
+})();
+
+/* Step 2: tone / audio unlock (same mechanism the game uses) */
+$("toneBtn").addEventListener("click", ()=>{
+  const out = { tappedAt: new Date().toISOString() };
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC();
+    out.audioContextStateBefore = ac.state;
+    ac.resume().then(()=>{ out.audioContextStateAfter = ac.state; log.tone = out; show("toneLog", out); });
+    const osc = ac.createOscillator(), gain = ac.createGain();
+    osc.frequency.value = 880; gain.gain.value = 0.15;
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime + 0.35);
+    out.beep = "played (880Hz, 0.35s)";
+  } catch(e){ out.error = String(e); }
+  log.tone = out; show("toneLog", out);
+});
+
+/* Step 3: YouTube embed, same style as the game */
+let player = null, pollTimer = null;
+function ytEvent(name, extra){
+  log.youtube.events.push(name + (extra!==undefined ? " " + extra : "") + " @" + new Date().toISOString().slice(11,19));
+  if (log.youtube.events.length > 30) log.youtube.events.shift();
+  show("ytLog", log.youtube);
+}
+window.onYouTubeIframeAPIReady = function(){
+  ytEvent("api-ready");
+  player = new YT.Player("player", {
+    videoId: "Ki9A3JdXR9A",
+    playerVars: { playsinline:1, rel:0, modestbranding:1, origin: location.origin },
+    events: {
+      onReady: e=>{ ytEvent("ready"); log.youtube.duration = e.target.getDuration(); show("ytLog", log.youtube); },
+      onStateChange: e=>{
+        const names = {"-1":"unstarted","0":"ended","1":"playing","2":"paused","3":"buffering","5":"cued"};
+        ytEvent("state", names[e.data]||e.data);
+        if (e.data===1) startPoll();
+      },
+      onError: e=>{ ytEvent("ERROR code", e.data); log.youtube.errorCode = e.data; show("ytLog", log.youtube); },
+      onAutoplayBlocked: ()=> ytEvent("autoplay-blocked")
+    }
+  });
+};
+(function(){
+  const s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  s.onerror = ()=>{ log.youtube.apiLoad = "FAIL (blocked?)"; show("ytLog", log.youtube); };
+  document.head.appendChild(s);
+  setTimeout(()=>{ if(!player){ log.youtube.apiLoad = log.youtube.apiLoad || "still loading after 8s"; show("ytLog", log.youtube);} }, 8000);
+})();
+function startPoll(){
+  if (pollTimer) return;
+  let n = 0;
+  pollTimer = setInterval(()=>{
+    if (!player) return;
+    try {
+      log.youtube.currentTime = Math.round(player.getCurrentTime()*10)/10;
+      log.youtube.isMuted = player.isMuted();
+      log.youtube.volume = player.getVolume();
+      log.youtube.state = player.getPlayerState();
+    } catch(e){ log.youtube.pollError = String(e); }
+    show("ytLog", log.youtube);
+    if (++n >= 20) { clearInterval(pollTimer); pollTimer = null; }
+  }, 1000);
+}
+$("playBtn").addEventListener("click", ()=>{
+  ytEvent("play-tapped");
+  if (!player) { ytEvent("player-not-ready"); return; }
+  try { player.unMute(); player.setVolume(100); player.playVideo(); } catch(e){ ytEvent("play-error", String(e)); }
+  startPoll();
+});
+$("unmuteBtn").addEventListener("click", ()=>{
+  ytEvent("force-sound-tapped");
+  if (!player) return;
+  try { player.setVolume(100); player.unMute(); player.playVideo(); } catch(e){ ytEvent("force-sound-error", String(e)); }
+  startPoll();
+});
+$("copyBtn").addEventListener("click", async ()=>{
+  refreshSummary();
+  try { await navigator.clipboard.writeText($("summary").textContent); $("copyBtn").textContent = "✅ Copied! Paste it in your message"; }
+  catch(e){ $("copyBtn").textContent = "Copy failed — screenshot this page instead"; }
+});
+refreshSummary();
+</script>
+</body>
+</html>
