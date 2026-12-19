@@ -15,6 +15,7 @@ import {
   hashScoreVid,
   clearInteraction,
   recordVisit,
+  getDailyLikeCounts,
   getDau,
   kstDay,
   type ChartRow,
@@ -193,7 +194,7 @@ function getWeekKey(): string {
  * 주간 랭킹 비교자.
  *
  * 🆕 **2026-11-15 종호님 확정 — 주간 스코어링 개편**
- *   `score = 주간추천 × 10 + 주간플레이 × 0.5 × 신곡일자별배수`
+ *   `score = 좋아요 일별점수(오늘 10·어제 5·그저께 3·4일째부터 0, 롱폼 2배) + 주간플레이 × 0.5 × 신곡배수(18→등차→7일째 1)` (2026-12-20 개편)
  *   🆕 **2026-12-11 종호님 재조정** — *"조회수 비중을 조금 낮추고 추천 비중을 강화하고,
  *     조회수 기반 신곡 부스트를 더 강화"* + *"고인물만 계속 띄우지 말고 top-3가 바뀌었으면"*
  *     · 추천 5 → **10** · 기본 플레이 1 → **0.5** · 신곡 배수 2 → **6부터 하루 단위 감쇠**
@@ -212,20 +213,17 @@ function getWeekKey(): string {
  *    추천 1·플레이 0 을 이기는 문제가 있어 사전식 비교로 바꿨던 것이다.)
  */
 const NEW_CHART_BOOST_DAYS = 7;
-/** 주간 추천 1개 = 주간 플레이 10개 가치 (2026-12-11: 5 → 10, "추천 비중 강화") */
-const WEEKLY_LIKE_WEIGHT = 10;
 /** 기본 플레이 가중 (2026-12-11: 1 → 0.5, "조회수 비중 낮추기" — 누적형 고인물 독식 완화) */
 const WEEKLY_PLAY_WEIGHT = 0.5;
 /**
- * 🆕 **신곡 일자별 플레이 배수 — 하루마다 ÷1.3 감쇠** (2026-12-11 종호님 확정:
- *   *"추천은 10점하고 롱폼 가산점을 추천 곱하기2 … 데일리 차등은 부스트 1.3배"*)
- *   `mult(d) = 15 / 1.3^d` (d = 발행일로부터 지난 일수, 0 = 발행일).
- *   15 → 11.54 → 8.88 → 6.83 → 5.25 → 4.04 → 3.11 (2026-12-18 종호님: 10배 → 15배 상향), 7일 이상은 부스트 없음(×1).
- *   실효 재생 가치 = 0.5 × 배수 → 7.50 / 5.77 / 4.44 / 3.41 / 2.63 / 2.02 / 1.55점, 이후 0.5점.
+ * 🆕 **신곡 일자별 플레이 배수 — 등차 감쇠** (2026-12-20 종호님 확정:
+ *   발행 당일 18배에서 일주일 후 1배까지 매일 같은 폭으로 감소)
+ *   `mult(d) = 18 - (17/7)×d` (d = 발행일로부터 지난 일수(KST 날짜 차이), 0 = 발행일).
+ *   18 → 15.57 → 13.14 → 10.71 → 8.29 → 5.86 → 3.43 → 1.0, 7일 이상은 부스트 없음(×1).
  */
 const NEW_CHART_DAILY_MULT = Array.from(
   { length: NEW_CHART_BOOST_DAYS },
-  (_, d) => Math.round((15 / 1.3 ** d) * 1000) / 1000,
+  (_, d) => Math.round((18 - ((18 - 1) / 7) * d) * 1000) / 1000,
 );
 
 /**
@@ -241,7 +239,10 @@ const LONGFORM_LIKE_MULT = 2;
 function newChartAgeDays(c: ChartRow, now = Date.now()): number {
   const last = Number(c.publishedAt ?? 0);
   if (!last) return -1;
-  const age = Math.floor((now - last) / (24 * 60 * 60 * 1000));
+  const dayMs = 24 * 60 * 60 * 1000;
+  const age = Math.round(
+    (Date.parse(kstDay(now)) - Date.parse(kstDay(last))) / dayMs,
+  );
   return age >= 0 && age < NEW_CHART_BOOST_DAYS ? age : -1;
 }
 
@@ -250,7 +251,7 @@ function isNewChart(c: ChartRow, now = Date.now()): boolean {
   return newChartAgeDays(c, now) >= 0;
 }
 
-/** 신곡이면 일자별 배수(15 → ÷1.3씩), 아니면 1 */
+/** 신곡이면 일자별 배수(18 → 등차 감소 → 7일째 1), 아니면 1 */
 function newChartPlayMult(c: ChartRow, now = Date.now()): number {
   const age = newChartAgeDays(c, now);
   return age >= 0 ? (NEW_CHART_DAILY_MULT[age] ?? 1) : 1;
@@ -262,12 +263,43 @@ function isLongformChart(c: ChartRow): boolean {
   return d !== null && d >= LONGFORM_SEC;
 }
 
+/**
+ * 🆕 **좋아요 점수 — 받은 날 기준 차등** (2026-12-20 종호님 확정)
+ *   오늘 받은 좋아요 10점 · 어제 5점 · 그저께 3점 · 4일째부터 0점.
+ *   매일 좋아요를 유지하는 곡이 상위에 남게 하려는 의도 — 주간 누적 좋아요는 더 이상 쓰지 않는다.
+ *   롱폼(≥95초) 좋아요 점수 2배는 유지. 집계는 interactions like 행 실제 기록 기준.
+ */
+const LIKE_DAY_WEIGHTS = [10, 5, 3];
+
+let likeCountsCache: { day: string; at: number; counts: Record<string, number[]> } | null =
+  null;
+
+/** 최근 3일(오늘·어제·그저께, KST) 곡별 좋아요 수 — 정렬 중 반복 조회를 막는 짧은 캐시 */
+function recentLikeCounts(now = Date.now()): Record<string, number[]> {
+  const day = kstDay(now);
+  if (likeCountsCache && likeCountsCache.day === day && now - likeCountsCache.at < 2000) {
+    return likeCountsCache.counts;
+  }
+  const dayMs = 24 * 60 * 60 * 1000;
+  const counts = getDailyLikeCounts([
+    kstDay(now),
+    kstDay(now - dayMs),
+    kstDay(now - 2 * dayMs),
+  ]);
+  likeCountsCache = { day, at: now, counts };
+  return counts;
+}
+
+function likeScore(c: ChartRow, now = Date.now()): number {
+  const counts = recentLikeCounts(now)[c.id] ?? [];
+  const base = LIKE_DAY_WEIGHTS.reduce((sum, w, i) => sum + (counts[i] ?? 0) * w, 0);
+  return base * (isLongformChart(c) ? LONGFORM_LIKE_MULT : 1);
+}
+
 /** 주간 랭킹 점수 — 홈 '주간 랭킹' 표시·정렬에 같이 쓴다(투명성) */
 function weeklyScore(c: ChartRow, week: string, now = Date.now()): number {
-  const likeMult = isLongformChart(c) ? LONGFORM_LIKE_MULT : 1;
-  const likes = (c.weeklyLikes?.[week] ?? 0) * WEEKLY_LIKE_WEIGHT * likeMult;
   const plays = c.weeklyPlays?.[week] ?? 0;
-  return likes + plays * WEEKLY_PLAY_WEIGHT * newChartPlayMult(c, now);
+  return likeScore(c, now) + plays * WEEKLY_PLAY_WEIGHT * newChartPlayMult(c, now);
 }
 
 function compareWeeklyRank(a: ChartRow, b: ChartRow, week: string): number {
@@ -361,8 +393,10 @@ function toPublic(c: ChartRow) {
     weeklyPlays: c.weeklyPlays,
     /** 🆕 신곡 여부(발행/수정 7일 이내) — 프런트가 랭킹 정렬·'NEW' 표시에 쓴다 */
     isNew: isNewChart(c),
-    /** 🆕 주간 랭킹 점수(주간추천×10 + 주간플레이×0.5×신곡일자별배수) — 프런트 정렬이 서버와 일치하도록 내려준다 */
+    /** 🆕 주간 랭킹 점수(좋아요 일별점수 + 주간플레이×0.5×신곡배수) — 프런트 정렬이 서버와 일치하도록 내려준다 */
     weeklyScore: weeklyScore(c, getWeekKey()),
+    /** 🆕 최근 3일 좋아요 수 [오늘, 어제, 그저께](KST) — 프런트 폴백 점수 계산용 */
+    recentLikes: recentLikeCounts()[c.id] ?? [0, 0, 0],
     /** 서버에 채보 본문이 저장돼 있는지 (true면 shareUrl 없이도 재생 가능) */
     hasChart: !!c.chartData,
     /** 🎚️ 채보 길이(초) — 롱폼(≥95초)/숏폼 자동 분류용. null = 길이 미상(구버전 행) */

@@ -601,6 +601,35 @@ export function hasInteraction(
 }
 
 /** 특정 상호작용 기록 삭제(추천 취소 시) — 실제로 지웠으면 true */
+/**
+ * 최근 N일(오늘 포함, KST 날짜 키 배열 순서대로) 곡별 좋아요 수.
+ * 홈 인기차트 좋아요 점수(오늘 10 · 어제 5 · 그저께 3 · 4일째부터 0) 계산용 —
+ * interactions like 행의 실제 기록 기준이다.
+ * 반환: chartId -> dayKeys 와 같은 순서의 개수 배열.
+ */
+export function getDailyLikeCounts(
+  dayKeys: string[],
+): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  if (dayKeys.length === 0) return out;
+  const placeholders = dayKeys.map(() => "?").join(",");
+  const rows = db
+    .prepare(
+      `SELECT chart_id, day, COUNT(*) AS n FROM interactions
+        WHERE kind = 'like' AND day IN (${placeholders})
+        GROUP BY chart_id, day`,
+    )
+    .all(...dayKeys) as Array<{ chart_id: string; day: string; n: number }>;
+  const idx = new Map(dayKeys.map((d, i) => [d, i]));
+  for (const r of rows) {
+    const i = idx.get(r.day);
+    if (i === undefined) continue;
+    const arr = (out[r.chart_id] ??= dayKeys.map(() => 0));
+    arr[i] = Number(r.n ?? 0);
+  }
+  return out;
+}
+
 export function clearInteraction(
   kind: InteractionKind,
   ip: string,

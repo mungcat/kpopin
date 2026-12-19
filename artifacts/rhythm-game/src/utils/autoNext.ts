@@ -36,8 +36,10 @@ export interface CommunityChartMeta {
   weeklyPlays: Record<string, number>;
   /** 🆕 신곡 여부(발행/수정 7일 이내) — 서버가 계산해 내려준다 */
   isNew?: boolean;
-  /** 🆕 주간 랭킹 점수(주간추천×5 + 주간플레이×(신곡×2)) — 서버 계산값 */
+  /** 🆕 주간 랭킹 점수(좋아요 일별점수 + 주간플레이×0.5×신곡배수) — 서버 계산값 */
   weeklyScore?: number;
+  /** 🆕 최근 3일 좋아요 수 [오늘, 어제, 그저께](KST) — 서버가 내려준다 */
+  recentLikes?: number[];
   /** 🏁 채보 길이(초) — 서버 `/charts` 가 내려준다. 95초 이상 = 롱폼(FULL 뱃지) */
   durationSec?: number | null;
 }

@@ -745,10 +745,27 @@ export default function MenuPage() {
     //      score = 주간추천×5 + 주간플레이×(신곡(7일 이내 발행/수정)이면 2, 아니면 1)
     //    ⚠️ 예전엔 주간추천 → **누적 plays** 였다. 추천이 거의 안 쌓이는 현실에서 누적치가 실질 1순위가 되어
     //       오래된 곡이 계속 유리했다(2026-11-15 종호님 지적) → 주간 플레이로 교체 + 신곡 부스트.
-    const score = (c: typeof a) =>
-      typeof c.weeklyScore === "number"
-        ? c.weeklyScore
-        : (c.weeklyLikes?.[week] ?? 0) * 10 + (c.weeklyPlays?.[week] ?? 0) * 0.5 * (c.isNew ? 15 : 1);
+    const score = (c: typeof a) => {
+      if (typeof c.weeklyScore === "number") return c.weeklyScore;
+      // 서버 점수가 없을 때 폴백 — 서버 charts.ts 와 동일 산정식 (2026-12-20):
+      //   좋아요 오늘 10·어제 5·그저께 3·4일째부터 0 (롱폼 ≥95초 2배)
+      //   + 주간플레이×0.5×신곡배수(발행 당일 18 → 등차 감소 → 7일째 1, KST 날짜 차이)
+      const likeBase = [10, 5, 3].reduce(
+        (sum, w, i) => sum + (c.recentLikes?.[i] ?? 0) * w,
+        0,
+      );
+      const likeScore = likeBase * ((c.durationSec ?? 0) >= 95 ? 2 : 1);
+      const kstDate = (ts: number) =>
+        new Date(ts + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const age = c.publishedAt
+        ? Math.round(
+            (Date.parse(kstDate(Date.now())) - Date.parse(kstDate(c.publishedAt))) /
+              (24 * 3600 * 1000),
+          )
+        : -1;
+      const mult = age >= 0 && age < 7 ? 18 - (17 / 7) * age : 1;
+      return likeScore + (c.weeklyPlays?.[week] ?? 0) * 0.5 * mult;
+    };
     const sa = score(a);
     const sb = score(b);
     if (sb !== sa) return sb - sa;
