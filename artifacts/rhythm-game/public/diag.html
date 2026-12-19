@@ -23,7 +23,7 @@
 </head>
 <body>
 <h1>🎮 K-pop'in — Video / Sound Check</h1>
-<p class="sub">If the game video doesn't play or has no sound, run these 3 steps and send us a screenshot of this page (or tap "Copy result").</p>
+<p class="sub">If the game video doesn't play or has no sound, run these 4 steps and send us a screenshot of this page (or tap "Copy result").</p>
 
 <div class="card">
   <h2>Step 1 — Your device</h2>
@@ -34,6 +34,11 @@
   <h2>Step 2 — Sound unlock test</h2>
   <p>Tap the button. You should hear a short beep.</p>
   <button id="toneBtn">🔊 Tap to play a beep</button>
+  <p>Did you actually <b>hear</b> the beep? (Check your silent switch and volume too.)</p>
+  <div class="row">
+    <button class="secondary heardBtn" data-k="beepHeard" data-v="1">✅ Yes, heard it</button>
+    <button class="secondary heardBtn" data-k="beepHeard" data-v="0">❌ No sound</button>
+  </div>
   <pre id="toneLog">not tested yet</pre>
 </div>
 
@@ -47,6 +52,29 @@
     <button id="unmuteBtn" class="secondary">🔊 Force sound on</button>
   </div>
   <pre id="ytLog">loading YouTube player…</pre>
+  <p>Is the video <b>moving</b>? And can you <b>hear</b> the music?</p>
+  <div class="row">
+    <button class="secondary heardBtn" data-k="diagMoving" data-v="1">🎬 Moving</button>
+    <button class="secondary heardBtn" data-k="diagMoving" data-v="0">⏸ Not moving</button>
+  </div>
+  <div style="height:8px"></div>
+  <div class="row">
+    <button class="secondary heardBtn" data-k="diagHeard" data-v="1">🔊 Heard music</button>
+    <button class="secondary heardBtn" data-k="diagHeard" data-v="0">🔇 No music</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Step 4 — Actual game test</h2>
+  <p>This is the real game, same as playing normally. Tap the song to start it, then tell us: could you hear the music in the game?</p>
+  <iframe id="gameFrame" title="K-pop'in game test" style="width:100%;height:560px;border:0;border-radius:10px;background:#000"
+    src="/?json=/api/charts/1797168826830-39x30/chart" allow="autoplay; encrypted-media"></iframe>
+  <div style="height:10px"></div>
+  <div class="row">
+    <button class="secondary heardBtn" data-k="gameHeard" data-v="1">🔊 Game music OK</button>
+    <button class="secondary heardBtn" data-k="gameHeard" data-v="0">🔇 No game music</button>
+  </div>
+  <pre id="gameLog">not answered yet</pre>
 </div>
 
 <div class="card">
@@ -58,6 +86,18 @@
     <input type="checkbox" id="consent" style="width:22px;height:22px;margin-top:2px">
     <span>I agree to send the diagnostic info above.</span>
   </label>
+  <p style="margin:10px 0 6px">What is wrong in the game?</p>
+  <div class="row" id="symptomRow" style="flex-wrap:wrap">
+    <button class="secondary symptomBtn" data-v="no-sound">🔇 No sound only</button>
+    <button class="secondary symptomBtn" data-v="no-video">🎬 No video only</button>
+  </div>
+  <div style="height:8px"></div>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="secondary symptomBtn" data-v="both">🚫 Both missing</button>
+    <button class="secondary symptomBtn" data-v="stalled">⏸ It freezes</button>
+    <button class="secondary symptomBtn" data-v="other">❓ Other</button>
+  </div>
+  <div style="height:10px"></div>
   <input id="note" type="text" maxlength="200" placeholder="One-line note (optional) — e.g. video plays but no sound"
     style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2c2c3e;background:#0d0d14;color:#f2f2f7;margin-bottom:10px;font-size:15px">
   <button id="sendBtn" disabled style="opacity:.45">🐞 Send bug report</button>
@@ -70,7 +110,20 @@
 </div>
 
 <script>
-const log = { device:{}, tone:{}, youtube:{ events:[] }, network:{} };
+const log = { device:{}, tone:{}, youtube:{ events:[] }, network:{}, answers:{}, symptom:"" };
+document.querySelectorAll(".heardBtn").forEach(b=>b.addEventListener("click",()=>{
+  log.answers[b.dataset.k] = b.dataset.v==="1";
+  document.querySelectorAll(`.heardBtn[data-k="${b.dataset.k}"]`).forEach(x=>x.style.outline="");
+  b.style.outline = "3px solid #ff4d8d";
+  if (b.dataset.k==="gameHeard") show("gameLog", log.answers);
+  refreshSummary();
+}));
+document.querySelectorAll(".symptomBtn").forEach(b=>b.addEventListener("click",()=>{
+  log.symptom = b.dataset.v;
+  document.querySelectorAll(".symptomBtn").forEach(x=>x.style.outline="");
+  b.style.outline = "3px solid #ff4d8d";
+  refreshSummary();
+}));
 const $ = id => document.getElementById(id);
 const show = (id,obj)=>{ $(id).textContent = typeof obj==="string" ? obj : JSON.stringify(obj,null,2); refreshSummary(); };
 function refreshSummary(){
@@ -82,7 +135,23 @@ function refreshSummary(){
 /* Step 1: device */
 (function(){
   const ua = navigator.userAgent;
-  const inApp = /Instagram|FBAN|FBAV|FB_IAB|Line\/|KAKAOTALK|Twitter/i.test(ua);
+  const inAppName =
+    /Instagram/i.test(ua) ? "instagram"
+    : /FBAN|FBAV|FB_IAB/i.test(ua) ? "facebook"
+    : /GSA\//i.test(ua) ? "google-app"
+    : /KAKAOTALK/i.test(ua) ? "kakaotalk"
+    : /Line\//i.test(ua) ? "line"
+    : /NAVER/i.test(ua) ? "naver"
+    : /Twitter/i.test(ua) ? "twitter"
+    : /Snapchat/i.test(ua) ? "snapchat"
+    : /musical_ly|ByteLocale|TikTok/i.test(ua) ? "tiktok"
+    : /MicroMessenger/i.test(ua) ? "wechat"
+    : /WhatsApp/i.test(ua) ? "whatsapp"
+    : /Telegram/i.test(ua) ? "telegram"
+    : /; wv\)/i.test(ua) ? "android-webview"
+    : /iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua) ? "ios-webview"
+    : "";
+  const inApp = inAppName !== "";
   log.device = {
     userAgent: ua,
     platform: navigator.platform,
@@ -90,6 +159,8 @@ function refreshSummary(){
     screen: screen.width + "x" + screen.height,
     touch: "ontouchstart" in window,
     inAppBrowser: inApp,
+    inAppName,
+    dpr: window.devicePixelRatio || null,
     online: navigator.onLine,
     connection: navigator.connection ? (navigator.connection.effectiveType||"") : "unknown",
     audioContext: !!(window.AudioContext||window.webkitAudioContext),
@@ -109,7 +180,7 @@ $("toneBtn").addEventListener("click", ()=>{
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     const ac = new AC();
-    out.audioContextStateBefore = ac.state;
+    out.audioContextStateBefore = ac.state; out.sampleRate = ac.sampleRate;
     ac.resume().then(()=>{ out.audioContextStateAfter = ac.state; log.tone = out; show("toneLog", out); });
     const osc = ac.createOscillator(), gain = ac.createGain();
     osc.frequency.value = 880; gain.gain.value = 0.15;
@@ -191,7 +262,10 @@ $("consent").addEventListener("change", e=>{
 $("sendBtn").addEventListener("click", async ()=>{
   if (!$("consent").checked) return;
   const yt = log.youtube || {};
-  const symptom = (yt.state===1 && yt.isMuted) ? "no-sound"
+  const a = log.answers || {};
+  const symptom = log.symptom ? log.symptom
+    : (a.gameHeard===false || a.diagHeard===false) ? "no-sound"
+    : (yt.state===1 && yt.isMuted) ? "no-sound"
     : (yt.errorCode!=null || !(yt.currentTime>0)) ? "video-stopped" : "other";
   $("sendBtn").disabled = true;
   $("sendStatus").textContent = "Sending…";
@@ -208,6 +282,20 @@ $("sendBtn").addEventListener("click", async ()=>{
         userAgent: log.device.userAgent || navigator.userAgent,
         platform: log.device.platform || "",
         inAppBrowser: !!log.device.inAppBrowser,
+        inAppName: log.device.inAppName || "",
+        beepHeard: typeof a.beepHeard==="boolean" ? a.beepHeard : null,
+        diagHeard: typeof a.diagHeard==="boolean" ? a.diagHeard : null,
+        diagMoving: typeof a.diagMoving==="boolean" ? a.diagMoving : null,
+        gameHeard: typeof a.gameHeard==="boolean" ? a.gameHeard : null,
+        audioCtxState: (log.tone && (log.tone.audioContextStateAfter || log.tone.audioContextStateBefore)) || "",
+        audioSampleRate: (log.tone && log.tone.sampleRate) || null,
+        connection: log.device.connection || "",
+        screen: log.device.screen || "",
+        language: log.device.language || "",
+        touch: typeof log.device.touch==="boolean" ? log.device.touch : null,
+        online: typeof log.device.online==="boolean" ? log.device.online : null,
+        healthzMs: typeof log.network.healthzMs==="number" ? log.network.healthzMs : null,
+        ytEvents: (yt.events||[]).join(" | ").slice(0,600),
         playerState: typeof yt.state==="number" ? yt.state : null,
         errorCode: typeof yt.errorCode==="number" ? yt.errorCode : null,
         currentTime: typeof yt.currentTime==="number" ? yt.currentTime : null,

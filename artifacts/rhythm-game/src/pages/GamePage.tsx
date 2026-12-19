@@ -138,16 +138,34 @@ export default function GamePage() {
   /** 🐞 버그 리포트 전송 상태 (동의 후에만 전송, 자동 전송 없음) */
   const [reportState, setReportState] = useState<"idle" | "consent" | "sending" | "sent" | "error">("idle");
   const [reportConsent, setReportConsent] = useState(false);
-  const reportSymptomRef = useRef<"no-sound" | "video-stopped">("no-sound");
+  const [reportSymptom, setReportSymptom] = useState<string>("no-sound");
   /**
    * 인앱 브라우저(인스타/페북 등) 여부 — **사전 경고에는 쓰지 않는다.**
    * 인앱에서도 잘 되는 경우가 많으므로, 실제로 재생/소리 실패가 감지된
    * 오버레이 안에서만 "크롬/사파리로 열기" 안내와 함께 쓴다 (2026-12-19 사용자 지시).
    */
-  const inAppBrowser = useMemo(
-    () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|KAKAOTALK|Twitter/i.test(navigator.userAgent),
-    [],
-  );
+  const inAppName = useMemo(() => {
+    const ua = navigator.userAgent;
+    const m =
+      /Instagram/i.test(ua) ? "instagram"
+      : /FBAN|FBAV|FB_IAB/i.test(ua) ? "facebook"
+      : /GSA\//i.test(ua) ? "google-app"
+      : /KAKAOTALK/i.test(ua) ? "kakaotalk"
+      : /Line\//i.test(ua) ? "line"
+      : /NAVER/i.test(ua) ? "naver"
+      : /Twitter/i.test(ua) ? "twitter"
+      : /Snapchat/i.test(ua) ? "snapchat"
+      : /musical_ly|ByteLocale|TikTok/i.test(ua) ? "tiktok"
+      : /MicroMessenger/i.test(ua) ? "wechat"
+      : /WhatsApp/i.test(ua) ? "whatsapp"
+      : /Telegram/i.test(ua) ? "telegram"
+      : /; wv\)/i.test(ua) ? "android-webview"
+      // iOS 인앱 WKWebView는 대개 Safari/ 토큰이 없다 (실제 사파리·크롬 iOS는 있음)
+      : /iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua) ? "ios-webview"
+      : "";
+    return m;
+  }, []);
+  const inAppBrowser = inAppName !== "";
 
   /**
    * 🔇 소리 강제 복구 — 앱은 지금까지 플레이어의 mute 상태를 **전혀 관리하지 않았다**.
@@ -560,12 +578,20 @@ export default function GamePage() {
         body: JSON.stringify({
           consent: true,
           source: "game",
-          symptom: reportSymptomRef.current,
+          symptom: reportSymptom,
           videoId: videoId ?? "",
           title: videoTitle ?? "",
           userAgent: navigator.userAgent,
           platform: navigator.platform ?? "",
           inAppBrowser,
+          inAppName,
+          audioCtxState: audioCtxRef.current?.state ?? "",
+          audioSampleRate: audioCtxRef.current?.sampleRate ?? null,
+          connection: (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ?? "",
+          screen: `${screen.width}x${screen.height}`,
+          language: navigator.language ?? "",
+          touch: "ontouchstart" in window,
+          online: navigator.onLine,
           playerState,
           errorCode: null,
           currentTime: useGameStore.getState().currentTime ?? null,
@@ -579,7 +605,7 @@ export default function GamePage() {
     } catch {
       setReportState("error");
     }
-  }, [reportConsent, reportState, videoId, videoTitle, inAppBrowser]);
+  }, [reportConsent, reportState, videoId, videoTitle, inAppBrowser, inAppName, reportSymptom]);
 
   const handleBack = () => {
     resetGame();
@@ -669,6 +695,28 @@ export default function GamePage() {
           <p className="text-white/50 text-[11px] leading-relaxed mb-2">
             {t("기기/브라우저 정보와 재생 상태만 보냅니다. 이름·이메일·IP는 저장하지 않아요.")}
           </p>
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {([
+              ["no-sound", "소리만 없음"],
+              ["no-video", "영상만 없음"],
+              ["both", "둘 다 없음"],
+              ["stalled", "멈춤"],
+              ["other", "기타"],
+            ] as const).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setReportSymptom(v)}
+                className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${
+                  reportSymptom === v
+                    ? "bg-pink-500/80 text-white border-pink-400"
+                    : "bg-white/5 text-white/60 border-white/15"
+                }`}
+                style={{ touchAction: "manipulation" }}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
           <label className="flex items-start gap-2 text-white/70 text-xs mb-3 cursor-pointer">
             <input
               type="checkbox"
@@ -697,7 +745,7 @@ export default function GamePage() {
       ) : (
         <button
           onClick={() => {
-            reportSymptomRef.current = symptom;
+            setReportSymptom(symptom);
             setReportState("consent");
           }}
           className="px-4 py-2 rounded-full border border-white/15 bg-white/5 text-white/50 text-[11px] font-bold tracking-widest"

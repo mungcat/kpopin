@@ -22,7 +22,7 @@ const DATA_DIR = path.resolve(__dirname, "../../../data");
 const REPORT_FILE = path.join(DATA_DIR, "bug-reports.jsonl");
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB 넘으면 오래된 절반을 잘라낸다
 
-const SYMPTOMS = new Set(["no-sound", "video-stopped", "other"]);
+const SYMPTOMS = new Set(["no-sound", "no-video", "both", "video-stopped", "stalled", "other"]);
 const SOURCES = new Set(["game", "diag", "test"]);
 
 function str(v: unknown, max: number): string {
@@ -59,6 +59,22 @@ router.post(
       userAgent: str(body["userAgent"], 300),
       platform: str(body["platform"], 64),
       inAppBrowser: bool(body["inAppBrowser"]),
+      inAppName: str(body["inAppName"], 32),
+      // 단계별 사용자 직접 답변 — 플레이어 상태가 정상이어도 실제 소리가
+      // 안 들리는 경우(무음 스위치·출력 경로·인앱 차단)를 가르는 핵심 신호
+      beepHeard: bool(body["beepHeard"]),
+      diagHeard: bool(body["diagHeard"]),
+      diagMoving: bool(body["diagMoving"]),
+      gameHeard: bool(body["gameHeard"]),
+      audioCtxState: str(body["audioCtxState"], 32),
+      audioSampleRate: num(body["audioSampleRate"]),
+      connection: str(body["connection"], 32),
+      screen: str(body["screen"], 32),
+      language: str(body["language"], 32),
+      touch: bool(body["touch"]),
+      online: bool(body["online"]),
+      healthzMs: num(body["healthzMs"]),
+      ytEvents: str(body["ytEvents"], 600),
       playerState: num(body["playerState"]),
       errorCode: num(body["errorCode"]),
       currentTime: num(body["currentTime"]),
