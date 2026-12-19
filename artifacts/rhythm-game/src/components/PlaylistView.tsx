@@ -151,33 +151,22 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
   };
 
   /**
-   * 🧹 같은 곡은 목록에 하나만 (2026-11-29 종호님: *"춤 두개 같은 노래인데 연속으로 나오는거 바꿔"*)
-   *  · 키 = 아티스트 + 곡명(정규화) + 롱폼/숏폼 구분 → **롱폼과 숏폼은 서로 다른 채보라 둘 다 남긴다**
-   *  · 서버 목록이 최신순이라 **먼저 나온 것(= 가장 최근 발행)을 남긴다**
-   *  · 실측: BABYMONSTER '춤(CHOOM)' 채보가 4개(86·61·63·74노트) 있어 아티스트 블럭에 연속으로 나오던 것
+   * 📋 목록에는 발행된 전곡을 다 보여준다 (2026-12-19 종호님 긴급 신고:
+   * "기존 뮤비로 롱폼 전이시켜서 만든거 발행하면 그게 이전컨텐츠가 지워져버리네?")
+   * 예전엔 같은 곡(제목+아티스트+롱/숏) 중복을 숨겨서, 롱폼 전이본을 발행하면
+   * 이전 버전이 목록에서 사라져 보였다. 데이터는 있었고 표시만 숨긴 것.
+   * 이제 숨기지 않는다 — BiiiG 6개, 기립 5개, Magnetic 5개 버전이 전부 보인다.
    */
-  const dedupeSameSong = (arr: PlaylistChart[]) => {
-    const seen = new Set<string>();
-    const out: PlaylistChart[] = [];
-    for (const c of arr) {
-      const key = `${normSearch(c.title || "")}|${normSearch(c.artist || "")}|${kindOf(c) ?? "?"}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(c);
-    }
-    return out;
-  };
-  const visibleCharts = useMemo(() => dedupeSameSong(charts), [charts]);
+  const visibleCharts = charts;
 
-  /** 둘러보기 기준 집합 — 같은 곡 중복 제외본(목록 표시용) */
+  /** 둘러보기 기준 집합 — 발행 전곡 */
   const baseSet = visibleCharts;
 
   /**
    * 🔢 개수 표시는 **실제 발행 수**(서버 목록 전체) 기준 (2026-12-19 종호님 신고:
    * "풀송 리스트가 전체 발행된 컨텐츠 개수랑 안맞는거같다")
    * 예전엔 중복 제거본으로 세서 전체 344곡인데 261, 풀송 45곡인데 34로 보였다.
-   * 목록 자체는 같은 곡 연속 노출 방지를 위해 중복을 제외하되, 개수는 발행 수로 보여주고
-   * 목록 헤더에 표시 곡 수를 따로 적는다.
+   * 목록도 발행 전곡을 다 보여주므로 필터 개수와 목록 개수가 일치한다.
    */
   const counts = useMemo(() => {
     let long = 0;
@@ -249,8 +238,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
   /**
    * 🏆 아티스트 랭킹 — 썸네일 블록, 인기도(플레이+추천 합계) 순 (2026-12-19 종호님 요청:
    * "아티스트 랭킹도 섬네일하고 인기도 블록으로 정렬되고 누르면 플레이 리스트가 나오는 방식")
-   * 대표 썸네일 = 그 아티스트에서 가장 인기 있는 곡의 MV. 곡 수는 눌렀을 때 나오는
-   * 목록(중복 제외본)과 같은 기준으로 센다.
+   * 대표 썸네일 = 그 아티스트에서 가장 인기 있는 곡의 MV. 곡 수는 실제 발행 곡 수.
    */
   const [artistLimit, setArtistLimit] = useState(10);
   const popularArtists = useMemo(() => {
@@ -271,6 +259,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
         agg.get(key) ??
         { score: 0, plays: 0, likes: 0, count: 0, topVideoId: null, topScore: -1, names: new Map() };
       cur.names.set(a, (cur.names.get(a) ?? 0) + 1);
+      cur.count++;
       cur.plays += c.plays ?? 0;
       cur.likes += c.likes ?? 0;
       cur.score += (c.plays ?? 0) + (c.likes ?? 0);
@@ -281,10 +270,6 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
       }
       agg.set(key, cur);
     }
-    for (const c of visibleCharts) {
-      const cur = agg.get(artistKeyOf(c.artist || ""));
-      if (cur) cur.count++;
-    }
     return [...agg.entries()]
       .sort((x, y) => y[1].score - x[1].score)
       .map(([key, v]) => ({
@@ -293,7 +278,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
         artist: [...v.names.entries()].sort((a, b) => b[1] - a[1])[0][0],
         score: v.score, plays: v.plays, likes: v.likes, count: v.count, topVideoId: v.topVideoId,
       }));
-  }, [charts, visibleCharts]);
+  }, [charts]);
 
   /**
    * 🔎 검색 (2026-11-29 종호님 신고로 전면 교체)
@@ -850,7 +835,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
               </span>
             </div>
             <p className="text-white/30 text-[10px] mb-2" data-testid="browse-shown-count">
-              {t("{n}곡 표시 (같은 곡 중복 제외)", { n: browse.length })}
+              {t("{n}곡 표시", { n: browse.length })}
             </p>
             {FilterBar()}
             {/* 🎧 필터·정렬된 목록 전곡 재생 (2026-11-09 종호님: "풀버전만 필터 걸었으면 풀버전만 전곡재생")
