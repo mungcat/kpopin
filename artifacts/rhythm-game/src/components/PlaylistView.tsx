@@ -28,6 +28,25 @@ import { matchArtistName, matchChart, normSearch, searchTokens } from "../utils/
  * ⚠️ 서버 `/api/charts` 의 `durationSec`(마지막 노트 끝) 를 쓴다. 값이 없는(구버전) 행은 분류 불가 →
  *    롱폼/숏폼 필터에서 제외하고 '전체'에서만 보이게 한다(오분류 방지).
  */
+
+/**
+ * 🎤 아티스트명 변형 정규화 (2026-12-19 종호님 신고: "예나하고 에스파 아티스트명 중복이있네")
+ * DB는 건드리지 않고 표시/그룹핑 단계에서만 같은 아티스트를 합친다.
+ *  · 앞의 [릴레이댄스] 같은 대괄호 접두 제거
+ *  · 끝의 괄호 병기 제거: 'YENA(최예나)' → YENA, 'CORTIS (코르티스)' → CORTIS
+ *    (단 '(G)I-DLE'처럼 앞에 붙은 괄호는 이름의 일부라 유지)
+ *  · 영문명 뒤 한글 병기 제거: 'aespa 에스파' → aespa, 'IVE 아이브' → IVE
+ *  · 키는 소문자 + 영숫자/한글만 → 'BIGBANG -'와 'BIGBANG'도 합쳐진다
+ * 표시명은 가장 곡 많은 표기를 쓴다.
+ */
+const artistKeyOf = (raw: string): string => {
+  let s = (raw || "").trim();
+  s = s.replace(/^(\[[^\]]*\]\s*)+/, "");
+  s = s.replace(/\s*\([^)]*\)\s*$/, "");
+  s = s.replace(/^(.*[A-Za-z0-9])\s+[\uac00-\ud7a3]+$/, "$1");
+  return s.toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3]/g, "");
+};
+
 export const LONG_FORM_SEC = FULL_CHART_SEC; // = 🏁FULL 기준(95초) — FullBadge.tsx 가 단일 출처
 
 export type KindFilter = "all" | "long" | "short";
@@ -81,7 +100,7 @@ interface Props {
 type Depth =
   | { kind: "root" }
   | { kind: "all" }
-  | { kind: "artist"; artist: string };
+  | { kind: "artist"; artist: string; artistKey: string };
 
 const thumbUrl = (vid: string) => ytThumbUrl(vid) ?? "";
 
@@ -233,17 +252,25 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
    * 대표 썸네일 = 그 아티스트에서 가장 인기 있는 곡의 MV. 곡 수는 눌렀을 때 나오는
    * 목록(중복 제외본)과 같은 기준으로 센다.
    */
-  const [showAllArtists, setShowAllArtists] = useState(false);
+  const [artistLimit, setArtistLimit] = useState(10);
   const popularArtists = useMemo(() => {
     const agg = new Map<
       string,
-      { score: number; plays: number; likes: number; count: number; topVideoId: string | null; topScore: number }
+      {
+        score: number; plays: number; likes: number; count: number;
+        topVideoId: string | null; topScore: number;
+        names: Map<string, number>;
+      }
     >();
     for (const c of charts) {
       const a = (c.artist || "").trim();
       if (!a || a.toLowerCase() === "unknown") continue;
+      const key = artistKeyOf(a);
+      if (!key) continue;
       const cur =
-        agg.get(a) ?? { score: 0, plays: 0, likes: 0, count: 0, topVideoId: null, topScore: -1 };
+        agg.get(key) ??
+        { score: 0, plays: 0, likes: 0, count: 0, topVideoId: null, topScore: -1, names: new Map() };
+      cur.names.set(a, (cur.names.get(a) ?? 0) + 1);
       cur.plays += c.plays ?? 0;
       cur.likes += c.likes ?? 0;
       cur.score += (c.plays ?? 0) + (c.likes ?? 0);
@@ -252,16 +279,20 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
         cur.topScore = songScore;
         cur.topVideoId = c.videoId;
       }
-      agg.set(a, cur);
+      agg.set(key, cur);
     }
     for (const c of visibleCharts) {
-      const a = (c.artist || "").trim();
-      const cur = agg.get(a);
+      const cur = agg.get(artistKeyOf(c.artist || ""));
       if (cur) cur.count++;
     }
     return [...agg.entries()]
       .sort((x, y) => y[1].score - x[1].score)
-      .map(([artist, v]) => ({ artist, ...v }));
+      .map(([key, v]) => ({
+        key,
+        // 표시명 = 가장 곡 많은 표기 (예: 'aespa 에스파' 1곡보다 'aespa' 18곡)
+        artist: [...v.names.entries()].sort((a, b) => b[1] - a[1])[0][0],
+        score: v.score, plays: v.plays, likes: v.likes, count: v.count, topVideoId: v.topVideoId,
+      }));
   }, [charts, visibleCharts]);
 
   /**
@@ -489,9 +520,10 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     );
   };
 
-  /** 🏆 아티스트 랭킹 블록 — 대표 썸네일 + 순위 + 곡 수 + 인기도. 누르면 그 아티스트 플레이리스트 */
+  /** 🏆 아티스트 랭킹 행 — 작은 썸네일 + 가로로 긴 한 줄 (2026-12-19 종호님: "2단배열이 비효율적, 섬네일을 줄이고 가로로 길게") */
   const ArtistBlock = ({
     artist,
+    artistKey,
     rank,
     count,
     plays,
@@ -499,6 +531,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     topVideoId,
   }: {
     artist: string;
+    artistKey: string;
     rank?: number;
     count: number;
     plays: number;
@@ -506,12 +539,15 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     topVideoId: string | null;
   }) => (
     <button
-      onClick={() => setDepth({ kind: "artist", artist })}
+      onClick={() => setDepth({ kind: "artist", artist, artistKey })}
       data-testid="artist-rank-block"
-      className="text-left rounded-2xl overflow-hidden bg-white/4 border border-white/8 hover:border-violet-400/40 transition-all active:scale-[0.99]"
+      className="w-full flex items-center gap-2.5 text-left rounded-xl px-2 py-1.5 bg-white/4 border border-white/8 hover:border-violet-400/40 transition-all active:scale-[0.99]"
       style={{ touchAction: "manipulation" }}
     >
-      <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+      {rank !== undefined && (
+        <span className="w-5 shrink-0 text-center text-white/60 text-[12px] font-black">{rank}</span>
+      )}
+      <div className="relative shrink-0 overflow-hidden rounded-lg" style={{ width: 56, aspectRatio: "16/9" }}>
         {topVideoId ? (
           <Thumb
             src={thumbUrl(topVideoId)}
@@ -522,29 +558,21 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
         ) : (
           <div className="absolute inset-0 bg-white/5" />
         )}
-        {rank !== undefined && (
-          <span
-            className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-black text-white"
-            style={{ background: "rgba(0,0,0,0.55)" }}
-          >
-            {rank}
-          </span>
-        )}
       </div>
-      <div className="p-2">
-        <p className="text-white text-[12px] font-black truncate">{artist}</p>
-        <p className="text-white/40 text-[10px] mt-0.5 flex items-center gap-1.5">
-          <span>{t("{n}곡", { n: count })}</span>
-          <span className="ml-auto flex items-center gap-0.5">
-            <Play className="w-2.5 h-2.5" />
-            {plays.toLocaleString()}
-          </span>
-          <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
-            <ThumbsUp className="w-2.5 h-2.5" />
-            {likes.toLocaleString()}
-          </span>
-        </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-white text-[13px] font-black truncate">{artist}</p>
+        <p className="text-white/40 text-[10px] mt-0.5">{t("{n}곡", { n: count })}</p>
       </div>
+      <span className="shrink-0 flex items-center gap-2 text-white/50 text-[11px]">
+        <span className="flex items-center gap-0.5">
+          <Play className="w-3 h-3" />
+          {plays.toLocaleString()}
+        </span>
+        <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
+          <ThumbsUp className="w-3 h-3" />
+          {likes.toLocaleString()}
+        </span>
+      </span>
     </button>
   );
 
@@ -605,7 +633,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
   // ── 뎁스: 아티스트 곡만 ─────────────────────────────────────────
   if (depth.kind === "artist") {
     // 🧹 같은 곡은 하나만 (아티스트 블럭에서 같은 노래가 연속으로 나오던 문제)
-    const list = visibleCharts.filter((c) => (c.artist || "") === depth.artist);
+    const list = visibleCharts.filter((c) => artistKeyOf(c.artist || "") === depth.artistKey);
     return (
       <div className="flex flex-col gap-3" data-testid="playlist-artist">
         <BackBar label={depth.artist} count={list.length} />
@@ -671,9 +699,9 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
               <h3 className="text-white/50 text-[11px] font-bold tracking-widest uppercase">
                 {t("아티스트")} ({searchArtists.length})
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="flex flex-col gap-1.5">
                 {searchArtists.map((a) => (
-                  <ArtistBlock key={a.artist} artist={a.artist} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} />
+                  <ArtistBlock key={a.key} artist={a.artist} artistKey={a.key} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} />
                 ))}
               </div>
             </>
@@ -723,21 +751,19 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
                   {t("전체 {n}명", { n: popularArtists.length })}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {(showAllArtists ? popularArtists : popularArtists.slice(0, 12)).map((a, i) => (
-                  <ArtistBlock key={a.artist} artist={a.artist} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} rank={i + 1} />
+              <div className="flex flex-col gap-1.5">
+                {popularArtists.slice(0, artistLimit).map((a, i) => (
+                  <ArtistBlock key={a.key} artist={a.artist} artistKey={a.key} count={a.count} plays={a.plays} likes={a.likes} topVideoId={a.topVideoId} rank={i + 1} />
                 ))}
               </div>
-              {popularArtists.length > 12 && (
+              {popularArtists.length > artistLimit && (
                 <button
-                  onClick={() => setShowAllArtists(!showAllArtists)}
+                  onClick={() => setArtistLimit(artistLimit + 10)}
                   data-testid="artist-rank-more"
                   className="w-full mt-2 py-2.5 rounded-xl bg-white/4 border border-white/8 text-white/60 text-[11px] font-bold hover:border-violet-400/30 transition-all"
                   style={{ touchAction: "manipulation" }}
                 >
-                  {showAllArtists
-                    ? t("접기")
-                    : `${t("아티스트 전체 보기")} (${popularArtists.length})`}
+                  {t("더 보기")} ({popularArtists.length - artistLimit})
                 </button>
               )}
             </section>
