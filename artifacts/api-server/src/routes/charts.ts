@@ -16,6 +16,10 @@ import {
   clearInteraction,
   recordVisit,
   getDailyLikeCounts,
+  getBoostPenalties,
+  saveBoostSnapshot,
+  getBoostSnapshot,
+  applyBoostPenalty,
   getDau,
   kstDay,
   type ChartRow,
@@ -243,15 +247,38 @@ const NEW_CHART_DAILY_MULT = Array.from(
 const LONGFORM_SEC = 95;
 const LONGFORM_LIKE_MULT = 2;
 
-/** 신곡 나이(일) — **발행일(publishedAt) 기준** (수정으로는 부스트 재부여 안 됨). 부스트 기간 밖이면 -1 */
-function newChartAgeDays(c: ChartRow, now = Date.now()): number {
+/** 발행일로부터 지난 일수(KST 날짜 차이, 발행일=0). 발행일 미상이면 -1 */
+function chartAgeDays(c: ChartRow, now = Date.now()): number {
   const last = Number(c.publishedAt ?? 0);
   if (!last) return -1;
   const dayMs = 24 * 60 * 60 * 1000;
-  const age = Math.round(
+  return Math.round(
     (Date.parse(kstDay(now)) - Date.parse(kstDay(last))) / dayMs,
   );
+}
+
+/** 신곡 나이(일) — **발행일(publishedAt) 기준** (수정으로는 부스트 재부여 안 됨). 부스트 기간 밖이면 -1 */
+function newChartAgeDays(c: ChartRow, now = Date.now()): number {
+  const age = chartAgeDays(c, now);
   return age >= 0 && age < NEW_CHART_BOOST_DAYS ? age : -1;
+}
+
+/**
+ * 📉 **신곡 버프 차감** (2026-12-22 종호님 확정, 2026-12-23 00:00 KST 첫 적용)
+ *   매일 00:00 직전 홈 인기차트 1위는 버프 나이 +2일, 2위는 +1일, **매일 누적**된다
+ *   (연속 1위면 매일 +2, 1위 다음 날 2위면 +1 추가). 3위는 차감 없이 정상 노화.
+ *   차감은 배율 계산의 실효 나이(effective age)에만 적용 — 플레이/좋아요 카운터 무관.
+ *   실효 나이 7일 이상이면 배율 1이라 그 이후 차감은 영향이 없다.
+ */
+const BOOST_PENALTY_START_DAY = "2026-12-23";
+
+let boostPenaltyCache: { at: number; map: Record<string, number> } | null = null;
+
+function boostPenaltyDays(chartId: string, now = Date.now()): number {
+  if (!boostPenaltyCache || now - boostPenaltyCache.at >= 2000) {
+    boostPenaltyCache = { at: now, map: getBoostPenalties() };
+  }
+  return boostPenaltyCache.map[chartId] ?? 0;
 }
 
 /** 신곡 여부 — 발행일이 7일 이내 */
@@ -259,10 +286,17 @@ function isNewChart(c: ChartRow, now = Date.now()): boolean {
   return newChartAgeDays(c, now) >= 0;
 }
 
-/** 신곡이면 일자별 배수(18 → 등차 감소 → 7일째 1), 아니면 1 */
+/**
+ * 신곡이면 일자별 배수(18 → 등차 감소 → 7일째 1), 아니면 1.
+ * 실효 나이 = 실제 나이 + 누적 차감일(📉 위 규칙). 실효 나이 7 이상이면 1.
+ */
 function newChartPlayMult(c: ChartRow, now = Date.now()): number {
-  const age = newChartAgeDays(c, now);
-  return age >= 0 ? (NEW_CHART_DAILY_MULT[age] ?? 1) : 1;
+  const age = chartAgeDays(c, now);
+  if (age < 0) return 1;
+  const effectiveAge = age + boostPenaltyDays(c.id, now);
+  return effectiveAge < NEW_CHART_BOOST_DAYS
+    ? (NEW_CHART_DAILY_MULT[effectiveAge] ?? 1)
+    : 1;
 }
 
 /** 롱폼(풀송) 여부 — 채보 길이 95초 이상. 길이 미상(null)이면 가산 없음 */
@@ -310,8 +344,12 @@ function weeklyScore(c: ChartRow, week: string, now = Date.now()): number {
   return likeScore(c, now) + plays * WEEKLY_PLAY_WEIGHT * newChartPlayMult(c, now);
 }
 
-function compareWeeklyRank(a: ChartRow, b: ChartRow, week: string): number {
-  const now = Date.now();
+function compareWeeklyRank(
+  a: ChartRow,
+  b: ChartRow,
+  week: string,
+  now: number = Date.now(),
+): number {
   const sa = weeklyScore(a, week, now);
   const sb = weeklyScore(b, week, now);
   if (sb !== sa) return sb - sa;
@@ -323,6 +361,61 @@ function compareWeeklyRank(a: ChartRow, b: ChartRow, week: string): number {
   if (bPlays !== aPlays) return bPlays - aPlays;
   return Math.max(b.updatedAt ?? 0, b.publishedAt) - Math.max(a.updatedAt ?? 0, a.publishedAt);
 }
+
+/**
+ * 📉 버프 차감 스케줄러 — 자정 직전 순위 캡처 + 자정 이후 1회 적용.
+ *
+ * - 23:55~23:59 KST: 그 시점 홈 인기차트 1·2위를 다음 날 적용분 스냅샷으로 저장
+ *   (틱마다 덮어써서 마지막 캡처가 00:00 직전 순위에 가장 가깝다).
+ * - 00:00 KST 이후: 오늘 적용분 스냅샷이 있으면 차감을 적용한다.
+ *   적용은 DB 로그(effective_day PK)로 멱등이라 틱이 여러 번 돌아도 한 번만 차감된다.
+ *   자정을 넘겨 재시작돼도 스냅샷이 남아 있어 첫 틱에서 적용된다.
+ * - 스냅샷이 없는 날(23:55~00:00 내내 서버 다운)은 그날 차감을 건너뛴다 —
+ *   자정 이후 순위로 소급 적용하면 기준(00시 직전 순위)이 어긋나기 때문.
+ * - 점수 0인 곡은 순위에 들어도 차감 대상에서 제외한다(동점 타이브레이크로 뽑힌 곡 보호).
+ */
+function boostPenaltyTick(now: number = Date.now()): void {
+  try {
+    const kst = new Date(now + 9 * 60 * 60 * 1000);
+    const today = kstDay(now);
+    const minutes = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+
+    if (minutes >= 23 * 60 + 55) {
+      // 자정 직전 캡처 → 내일 적용분
+      const effectiveDay = kstDay(now + 24 * 60 * 60 * 1000);
+      if (effectiveDay < BOOST_PENALTY_START_DAY) return;
+      const week = getWeekKey(now);
+      const ranked = listCharts()
+        .sort((a, b) => compareWeeklyRank(a, b, week, now))
+        .slice(0, 2)
+        .map((c) => (weeklyScore(c, week, now) > 0 ? c.id : null));
+      saveBoostSnapshot({
+        effectiveDay,
+        firstChartId: ranked[0] ?? null,
+        secondChartId: ranked[1] ?? null,
+        capturedAt: now,
+      });
+      return;
+    }
+
+    if (today < BOOST_PENALTY_START_DAY) return;
+    const snap = getBoostSnapshot(today);
+    if (!snap) return;
+    const applied = applyBoostPenalty(
+      today,
+      snap.firstChartId,
+      snap.secondChartId,
+      now,
+    );
+    if (applied) boostPenaltyCache = null; // 다음 점수 계산부터 즉시 반영
+  } catch {
+    /* 차감 실패가 API 응답을 막으면 안 된다 — 다음 틱에서 재시도 */
+  }
+}
+
+const boostPenaltyTimer = setInterval(() => boostPenaltyTick(), 20_000);
+boostPenaltyTimer.unref?.();
+boostPenaltyTick();
 
 /** 오늘 날짜 키 (중복 좋아요/재생 판정용, KST 기준) */
 function getDayKey(): string {
@@ -405,6 +498,8 @@ function toPublic(c: ChartRow) {
     weeklyScore: weeklyScore(c, getWeekKey()),
     /** 🆕 최근 3일 좋아요 수 [오늘, 어제, 그저께](KST) — 프런트 폴백 점수 계산용 */
     recentLikes: recentLikeCounts()[c.id] ?? [0, 0, 0],
+    /** 📉 신곡 버프 누적 차감일 (2026-12-22 규칙) — 프런트 폴백 점수 계산용 */
+    boostPenaltyDays: boostPenaltyDays(c.id),
     /** 서버에 채보 본문이 저장돼 있는지 (true면 shareUrl 없이도 재생 가능) */
     hasChart: !!c.chartData,
     /** 🎚️ 채보 길이(초) — 롱폼(≥95초)/숏폼 자동 분류용. null = 길이 미상(구버전 행) */

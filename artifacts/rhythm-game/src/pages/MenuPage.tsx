@@ -764,7 +764,10 @@ export default function MenuPage() {
               (24 * 3600 * 1000),
           )
         : -1;
-      const mult = age >= 0 && age < 7 ? 18 - (17 / 7) * age : 1;
+      // 📉 실효 나이 = 실제 나이 + 누적 차감일 (자정 직전 1위 +2·2위 +1, 매일 누적)
+      const effectiveAge = age + (c.boostPenaltyDays ?? 0);
+      const mult =
+        age >= 0 && effectiveAge < 7 ? 18 - (17 / 7) * effectiveAge : 1;
       return likeScore + (c.weeklyPlays?.[week] ?? 0) * 0.5 * mult;
     };
     const sa = score(a);

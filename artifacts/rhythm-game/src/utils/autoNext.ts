@@ -40,6 +40,8 @@ export interface CommunityChartMeta {
   weeklyScore?: number;
   /** 🆕 최근 3일 좋아요 수 [오늘, 어제, 그저께](KST) — 서버가 내려준다 */
   recentLikes?: number[];
+  /** 📉 신곡 버프 누적 차감일 (2026-12-22 규칙) — 서버가 내려준다 */
+  boostPenaltyDays?: number;
   /** 🏁 채보 길이(초) — 서버 `/charts` 가 내려준다. 95초 이상 = 롱폼(FULL 뱃지) */
   durationSec?: number | null;
 }

@@ -262,6 +262,32 @@ export function ensureSchema(): void {
   db.exec(
     `CREATE INDEX IF NOT EXISTS mission_progress_week_idx ON mission_progress (week_key, video_id);`,
   );
+
+  // 📉 홈 인기차트 신곡 버프 차감 (2026-12-22 종호님 확정, 2026-12-23 00:00 KST 첫 적용)
+  //   · 매일 00:00 직전 순위 1위 = 버프 나이 +2일, 2위 = +1일, 매일 누적.
+  //   · boost_penalty: 곡별 누적 차감일. 플레이/좋아요 카운터와 무관한 별도 값이다.
+  //   · boost_snapshot: 자정 직전(23:55~23:59) 캡처한 1·2위 — 자정을 넘겨 서버가
+  //     재시작돼도 그날 적용 대상을 잃지 않기 위함.
+  //   · boost_penalty_log: 적용일(effective_day) PK — 같은 날 중복 적용 방지(멱등).
+  db.exec(`
+        CREATE TABLE IF NOT EXISTS boost_penalty (
+          chart_id     TEXT PRIMARY KEY,
+          penalty_days INTEGER NOT NULL DEFAULT 0,
+          updated_at   INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS boost_snapshot (
+          effective_day   TEXT PRIMARY KEY,
+          first_chart_id  TEXT,
+          second_chart_id TEXT,
+          captured_at     INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS boost_penalty_log (
+          effective_day   TEXT PRIMARY KEY,
+          first_chart_id  TEXT,
+          second_chart_id TEXT,
+          applied_at      INTEGER NOT NULL
+        );
+      `);
 }
 
 const VISIT_SALT = process.env.VISIT_SALT || "bmstube-beta-salt";
@@ -1810,4 +1836,110 @@ export function writeMissionSnapshot(weekKey: string): MissionWeekSnapshot | nul
     weekKey,
   );
   return snap;
+}
+
+
+/* ───────── 📉 홈 인기차트 신곡 버프 차감 (2026-12-22) ───────── */
+
+export interface BoostSnapshot {
+  effectiveDay: string;
+  firstChartId: string | null;
+  secondChartId: string | null;
+  capturedAt: number;
+}
+
+/** 곡별 누적 버프 차감일 전체 (chart_id → 일수) */
+export function getBoostPenalties(): Record<string, number> {
+  const rows = db
+    .prepare(`SELECT chart_id, penalty_days FROM boost_penalty`)
+    .all() as any[];
+  const out: Record<string, number> = {};
+  for (const r of rows) out[String(r.chart_id)] = Number(r.penalty_days ?? 0);
+  return out;
+}
+
+/** 자정 직전 순위 스냅샷 저장 (같은 적용일이면 최신 캡처로 덮어씀) */
+export function saveBoostSnapshot(snap: BoostSnapshot): void {
+  db.prepare(
+    `INSERT INTO boost_snapshot (effective_day, first_chart_id, second_chart_id, captured_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(effective_day) DO UPDATE SET
+       first_chart_id = excluded.first_chart_id,
+       second_chart_id = excluded.second_chart_id,
+       captured_at = excluded.captured_at`,
+  ).run(snap.effectiveDay, snap.firstChartId, snap.secondChartId, snap.capturedAt);
+}
+
+export function getBoostSnapshot(effectiveDay: string): BoostSnapshot | null {
+  const r = db
+    .prepare(`SELECT * FROM boost_snapshot WHERE effective_day = ?`)
+    .get(effectiveDay) as any;
+  if (!r) return null;
+  return {
+    effectiveDay: String(r.effective_day),
+    firstChartId: r.first_chart_id == null ? null : String(r.first_chart_id),
+    secondChartId: r.second_chart_id == null ? null : String(r.second_chart_id),
+    capturedAt: Number(r.captured_at ?? 0),
+  };
+}
+
+/**
+ * 차감 적용 — 적용일당 정확히 한 번만 (멱등).
+ * 로그 행 삽입과 누적값 증가를 한 트랜잭션으로 묶어, 재실행/재시작에도 중복 차감되지 않는다.
+ * 이미 적용된 날이면 false.
+ */
+export function applyBoostPenalty(
+  effectiveDay: string,
+  firstChartId: string | null,
+  secondChartId: string | null,
+  now: number = Date.now(),
+): boolean {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const info = db
+      .prepare(
+        `INSERT OR IGNORE INTO boost_penalty_log
+           (effective_day, first_chart_id, second_chart_id, applied_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(effectiveDay, firstChartId, secondChartId, now);
+    if (Number(info.changes) === 0) {
+      db.exec("COMMIT");
+      return false;
+    }
+    const bump = db.prepare(
+      `INSERT INTO boost_penalty (chart_id, penalty_days, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(chart_id) DO UPDATE SET
+         penalty_days = penalty_days + excluded.penalty_days,
+         updated_at = excluded.updated_at`,
+    );
+    if (firstChartId) bump.run(firstChartId, 2, now);
+    if (secondChartId) bump.run(secondChartId, 1, now);
+    db.exec("COMMIT");
+    return true;
+  } catch (e) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      /* 이미 종료된 트랜잭션 */
+    }
+    throw e;
+  }
+}
+
+/** 적용 기록 조회 (검증·보고용) */
+export function getBoostPenaltyLog(
+  effectiveDay: string,
+): { effectiveDay: string; firstChartId: string | null; secondChartId: string | null; appliedAt: number } | null {
+  const r = db
+    .prepare(`SELECT * FROM boost_penalty_log WHERE effective_day = ?`)
+    .get(effectiveDay) as any;
+  if (!r) return null;
+  return {
+    effectiveDay: String(r.effective_day),
+    firstChartId: r.first_chart_id == null ? null : String(r.first_chart_id),
+    secondChartId: r.second_chart_id == null ? null : String(r.second_chart_id),
+    appliedAt: Number(r.applied_at ?? 0),
+  };
 }
