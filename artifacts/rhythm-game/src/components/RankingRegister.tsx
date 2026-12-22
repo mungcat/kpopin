@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Trophy, Sparkles, Loader2 } from "lucide-react";
 import { useT } from "../i18n";
 import { useConfigStore } from "../store/configStore";
+import { useGameStore } from "../store/gameStore";
 import {
   fetchTop,
   RANK_CUTOFF,
@@ -73,7 +74,8 @@ export function RankingRegister({ combo, score, accuracy, chartId, videoId, rows
       chartId,
       videoId,
       // 🤖 오토플레이로 친 기록은 서버가 거부한다(방어선 — 클라이언트도 오토일 땐 이 화면을 안 띄운다)
-      autoPlay: useConfigStore.getState().autoPlay,
+      // 중간에 매뉴얼로 돌렸어도 오토 사용 이력이 있으면 서버가 거부하게 플래그를 세운다
+      autoPlay: useConfigStore.getState().autoPlay || useGameStore.getState().autoUsedThisRun,
     });
     setBusy(false);
 

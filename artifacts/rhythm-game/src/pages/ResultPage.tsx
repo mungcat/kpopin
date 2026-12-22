@@ -260,6 +260,13 @@ export default function ResultPage() {
    *  제안 자격: 이번 곡에서 콤보가 끊긴 판(미스 1회 이상) + 이번 세션에 아직 지급/사용 전.
    */
   const carryIn = Math.max(0, Math.round(carryCombo || 0));
+  /**
+   * 🤖 **오토 판 판정** — 지금 오토가 켜져 있는지가 아니라, 이번 곡에서 오토가
+   * 노트를 처리한 적이 있는지를 본다(2026-12-23 종호님 신고).
+   * 오토로 콤보를 쌓고 매뉴얼로 돌려 끝내도 랭킹·세션·미션·플레이 로그·이월 콤보에서 제외된다.
+   */
+  const autoTainted = () =>
+    useGameStore.getState().autoUsedThisRun || useConfigStore.getState().autoPlay;
   const canOfferShareRestore = canOfferRestore(missCount, carryIn);
 
   // ── 세션 KPI ──────────────────────────────────────────────
@@ -316,7 +323,7 @@ export default function ResultPage() {
     const isTestPlay = !countsTowardSession({
       editorTest,
       makingMode,
-      autoPlay: useConfigStore.getState().autoPlay,
+      autoPlay: autoTainted(),
     });
     if (!isTestPlay) setSession(addSessionPlay(score, combo, maxCombo));
     if (rank.label === "D") markBadChart(communityChartId);
@@ -336,7 +343,7 @@ export default function ResultPage() {
 
   useEffect(() => {
     if (!videoId || editorTest || makingMode) return;
-    if (useConfigStore.getState().autoPlay) return;
+    if (autoTainted()) return;
     if (!isMissionRunSong(videoId)) return; // 미션 런 밖(따로 플레이)은 기록하지 않는다
     const allCombo = totalNotes > 0 && missCount === 0;
     recordMissionRunResult({ videoId, accuracy, rank: rank.label, allCombo });
@@ -364,7 +371,7 @@ export default function ResultPage() {
   const [followTarget, setFollowTarget] = useState<FollowTarget | null>(null);
   useEffect(() => {
     if (!videoId || editorTest || makingMode) return;
-    if (useConfigStore.getState().autoPlay) return;
+    if (autoTainted()) return;
     void logPlay({
       chartId: communityChartId,
       videoId,
@@ -396,7 +403,7 @@ export default function ResultPage() {
       try {
         // 🤖 **오토플레이 기록은 랭킹 대상이 아니다** (2026-10-24 사용자 지적 → 어뷰징 방지)
         //  → 등록화면 자체를 띄우지 않는다(서버도 autoPlay 플래그를 거부한다).
-        if (useConfigStore.getState().autoPlay) return;
+        if (autoTainted()) return;
         const { rows, me: mine } = await fetchTop(RANK_CUTOFF);
         if (!alive) return;
         const sessionBest = Math.max(getSessionStats().bestCombo || 0, maxCombo, combo);
@@ -534,8 +541,9 @@ export default function ResultPage() {
     // 🔁 이어하기: 이번 곡의 최종 콤보를 다음 곡으로 물려준다(콤보가 끊기지 않고 이어짐).
     // resetGame()이 콤보/이어하기를 0으로 만들기 때문에 그 뒤에 세팅해야 한다.
     // 🛟 쉐어 보전: 지급된 복원권이 있으면 '끊긴 콤보의 시작값'으로 되돌린다(1회 한정 · 사용 후 소비)
-    const credit = consumeRestore();
-    const nextCarry = credit ? credit.from : Math.max(0, combo);
+    // 🤖 오토 판의 콤보는 다음 곡으로 이월하지 않는다(복원권도 소비하지 않음)
+    const credit = autoTainted() ? null : consumeRestore();
+    const nextCarry = autoTainted() ? 0 : credit ? credit.from : Math.max(0, combo);
     // 🎧 큐에서 온 다음 곡이면 큐를 한 칸 진행한다(남은 곡 표시 갱신)
     if (queueNextRef.current) {
       advancePlayQueue();

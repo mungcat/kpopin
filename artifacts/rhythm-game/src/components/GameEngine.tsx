@@ -463,6 +463,9 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
         if (autoPlayHitRef.current.has(note.id)) continue;
         if (currentTime >= note.time) {
           autoPlayHitRef.current.add(note.id);
+          // 🤖 오토가 실제로 노트를 처리한 순간부터 이 곡은 오토 판이다.
+          //    중간에 매뉴얼로 돌려도 랭킹·세션·이월 콤보에 오토 콤보가 새지 않게 표시한다.
+          useGameStore.getState().markAutoUsed();
           if ((note.duration ?? 0) > 0) {
             const endTime = note.time + note.duration!;
             startHold(note.id, note.key - 1, endTime, currentTime, "perfect");
@@ -504,6 +507,10 @@ export default function GameEngine({ playerRef }: GameEngineProps) {
       // 롱노트 틱 = 16분음표 간격. 누르고 있는 동안 이 틱이 콤보를 이어준다(떼면 끊김).
       const tickInterval = holdTickInterval(bpm);
       const holdsSnapshot = { ...state.activeHolds };
+      // 🤖 매뉴얼로 시작한 롱노트라도 오토가 켜진 동안 틱·미스 억제 혜택을 받으면 오토 판으로 표시
+      if (autoPlay && Object.keys(holdsSnapshot).length > 0) {
+        useGameStore.getState().markAutoUsed();
+      }
 
       for (const laneStr of Object.keys(holdsSnapshot)) {
         const lane = parseInt(laneStr);

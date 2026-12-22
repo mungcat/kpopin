@@ -88,6 +88,14 @@ export interface GameState {
    * 물려받아 콤보가 끊기지 않고 이어진다(사용자 요청). 홈에서 새로 시작하면 0으로 리셋된다.
    */
   carryCombo: number;
+  /**
+   * 🤖 **이번 곡에서 오토플레이가 실제로 노트를 처리한 적이 있는가** (2026-12-23 종호님 신고).
+   * 오토로 콤보를 쌓고 매뉴얼로 돌려 끝내면, 결과 화면의 '현재 오토 여부' 검사만으로는
+   * 랭킹 등록·세션·이월 콤보에 오토 콤보가 그대로 새어 나갔다.
+   * → 오토가 한 번이라도 노트를 처리하면 이 곡 전체를 오토 판으로 취급한다.
+   * 새 곡/다시 하기에서만 초기화된다.
+   */
+  autoUsedThisRun: boolean;
   perfectCount: number;
   greatCount: number;
   missCount: number;
@@ -166,6 +174,8 @@ export interface GameState {
   setCurrentTime: (time: number) => void;
   /** 이어하기: 다음 곡 시작 시 이어받을 콤보를 심는다(콤보/최고콤보도 함께 세팅) */
   setCarryCombo: (combo: number) => void;
+  /** 오토플레이가 노트를 처리했음을 기록한다(이번 곡 랭킹·세션·이월 제외 표시) */
+  markAutoUsed: () => void;
   setSelectedSongId: (id: string | null) => void;
   setCommunityChartId: (id: string | null) => void;
   setCommunityShareUrl: (url: string | null) => void;
@@ -319,6 +329,7 @@ const resetState = () => ({
   maxCombo: 0,
   feverEvent: null,
   carryCombo: 0,
+  autoUsedThisRun: false,
   perfectCount: 0,
   greatCount: 0,
   missCount: 0,
@@ -374,6 +385,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   maxCombo: 0,
   feverEvent: null,
   carryCombo: 0,
+  autoUsedThisRun: false,
   perfectCount: 0,
   greatCount: 0,
   missCount: 0,
@@ -430,6 +442,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       maxCombo: Math.max(0, Math.round(combo) || 0),
       feverEvent: null,
     }),
+  markAutoUsed: () => {
+    if (!get().autoUsedThisRun) set({ autoUsedThisRun: true });
+  },
   setSelectedSongId: (id) => set({ selectedSongId: id }),
   setCommunityChartId: (id) => set({ communityChartId: id }),
   setCommunityShareUrl: (url) => set({ communityShareUrl: url }),
@@ -811,6 +826,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       combo: 0,
       maxCombo: 0,
       carryCombo: 0,
+      autoUsedThisRun: false,
       perfectCount: 0,
       greatCount: 0,
       missCount: 0,
@@ -838,6 +854,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       combo: 0,
       maxCombo: 0,
       carryCombo: 0,
+      autoUsedThisRun: false,
       perfectCount: 0,
       greatCount: 0,
       missCount: 0,
@@ -864,6 +881,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       maxCombo: 0,
       feverEvent: null,
       carryCombo: 0,
+      autoUsedThisRun: false,
       perfectCount: 0,
       greatCount: 0,
       missCount: 0,
