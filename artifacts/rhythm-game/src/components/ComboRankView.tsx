@@ -163,6 +163,30 @@ function MissionBonusGuide() {
   );
 }
 
+/**
+ * 🎯 뱃지 옆 미션 추가 점수 칩 (2026-12-24 종호님: *"랭킹 페이지에 뱃지옆에 +000 점수해서
+ * 이 점수가 미션에 귀속된다를 알리고"*) — 오른쪽 작은 분리 표기만으론 출처가 안 읽혀서,
+ * 닉네임·뱃지 바로 옆에 "🎯 미션 +650"으로 붙인다. 최종 점수는 오른쪽 큰 숫자 그대로.
+ */
+function MissionBonusChip({ bonus }: { bonus?: number }) {
+  const t = useT();
+  if (!bonus || bonus <= 0) return null;
+  return (
+    <span
+      className="ml-1.5 inline-flex items-center align-middle text-[9px] font-black leading-none px-1.5 py-[3px] rounded-full tabular-nums whitespace-nowrap"
+      style={{
+        background: "rgba(255,215,154,0.16)",
+        color: "#FFD79A",
+        border: "1px solid rgba(255,215,154,0.45)",
+      }}
+      data-testid="rank-mission-chip"
+      title={t("미션 추가 점수")}
+    >
+      {t("🎯 미션 +{n}", { n: bonus.toLocaleString() })}
+    </span>
+  );
+}
+
 /** 📜 랭킹 목록 — '더보기' 한 번에 늘어나는 인원 · 최대 인원 (2026-12-09 종호님) */
 export const RANK_STEP = 20;
 export const RANK_LIST_MAX = 100;
@@ -324,6 +348,10 @@ export function ComboRankView() {
                   <Badge value={bestOf(me)} size="xs" />
                 </span>
               ) : null}
+              {/* 🎯 뱃지 옆 미션 추가 점수 (2026-12-24) */}
+              <span className="shrink-0">
+                <MissionBonusChip bonus={me.missionBonus} />
+              </span>
               {(me.missionBonus ?? 0) === 0 ? (
                 <button
                   onClick={scrollToMission}
@@ -454,17 +482,21 @@ export function ComboRankView() {
                     {r.rank}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-white text-[14px] font-bold ${
-                        commentOpen ? "whitespace-normal break-words" : "truncate"
-                      }`}
-                    >
-                      {r.nickname}
+                    <p className="text-white text-[14px] font-bold flex items-center flex-wrap">
+                      <span
+                        className={`min-w-0 ${
+                          commentOpen ? "whitespace-normal break-words" : "truncate"
+                        }`}
+                      >
+                        {r.nickname}
+                      </span>
                       {/* 💬 코멘트 = ID 옆 **같은 줄**, 볼드 아님 (2026-11-29 종호님).
                           행을 펼치면 전체가 보이고, 코멘트만 탭해도 펼침/접힘이 된다 (2026-12-16) */}
                       {r.comment && (
                         <span
-                          className="ml-1 text-white/45 text-[11px] font-normal cursor-pointer"
+                          className={`ml-1 text-white/45 text-[11px] font-normal cursor-pointer min-w-0 ${
+                            commentOpen ? "whitespace-normal break-words" : "truncate"
+                          }`}
                           data-testid="rank-comment"
                           data-open={commentOpen ? "1" : "0"}
                           onClick={(e) => {
@@ -488,6 +520,8 @@ export function ComboRankView() {
                           <Badge value={bestOf(r)} size="xs" />
                         </span>
                       )}
+                      {/* 🎯 뱃지 옆 미션 추가 점수 (2026-12-24) */}
+                      <MissionBonusChip bonus={r.missionBonus} />
                     </p>
                     {/* 🏆 접힘 요약 — 곡 수 + **랭킹에 등록한 곡** (🚫 블라인드 행은 감춘다) */}
                     {!r.flagged && (r.regTitle || played > 0) ? (

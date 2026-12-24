@@ -179,6 +179,58 @@ export function MissionCorner() {
         </span>
       </div>
 
+      {/*
+        🎯 미션 베네핏 소개 (2026-12-24 종호님: *"스크롤 내리면 있는 미션에 해당
+        배네핏을 글로 소개해야할듯"*) — 랭킹 행의 "🎯 미션 +650" 칩이 어디서 온
+        점수인지, 여기서 글로 풀어준다. 점수는 서버 점수표(table) 그대로 쓴다.
+      */}
+      <div
+        className="rounded-xl border px-3 py-2.5 mb-2.5"
+        style={{ borderColor: "rgba(255,215,154,0.35)", background: "rgba(255,215,154,0.07)" }}
+        data-testid="mission-benefit"
+      >
+        <p className="text-[12px] font-black text-amber-200">
+          {t("🎯 미션곡을 깨면 랭킹 점수가 올라요")}
+        </p>
+        <div className="mt-1.5 flex flex-col gap-1 text-[11px] leading-relaxed text-white/60">
+          <p>
+            {t(
+              "이번 주 미션곡 3곡을 완주하면 곡마다 그레이드만큼 추가 점수가 붙어요. D +{d} · C +{c} · B +{b} · A +{a} · S +{s}, 올콤보 +{ac}, 퍼펙트 +{pf}점이에요.",
+              {
+                d: table.grade.D,
+                c: table.grade.C,
+                b: table.grade.B,
+                a: table.grade.A,
+                s: table.grade.S,
+                ac: table.grade.ALLCOMBO,
+                pf: table.grade.PERFECT,
+              },
+            )}
+          </p>
+          <p>
+            {t(
+              "3곡 모두 A 이상이면 트리플A +{aaa}, 모두 S 이상이면 트리플S +{sss}, 모두 올콤보면 +{ac}점이 더 붙어요. 다 합치면 최대 +{max}점까지 받을 수 있어요.",
+              {
+                aaa: table.badge.AAA,
+                sss: table.badge.SSS,
+                ac: table.badge.ALLCOMBO,
+                max: (table.grade.PERFECT * 3 + table.badge.ALLCOMBO).toLocaleString(),
+              },
+            )}
+          </p>
+          <p>
+            {t(
+              "추가 점수는 랭킹 최종 점수(기본 콤보 + 미션)에 합산되고, 랭킹 이름 옆 뱃지 옆에 🎯 미션 +점수로 표시돼요.",
+            )}
+          </p>
+          <p>
+            {t(
+              "곡마다 최고 그레이드 하나만 인정돼요. 그 주 안에서는 다시 도전해 더 좋은 기록으로 갱신할 수 있고, 오른 만큼만 더 붙어요. 추가 점수는 그 주에만 해당해서 매주 일요일 00:00에 랭킹과 함께 리셋돼요.",
+            )}
+          </p>
+        </div>
+      </div>
+
       {/* 3곡 가로 배치 — 상태 표시용 타일(탭 대상 아님: 따로따로 인정되지 않는다) */}
       <div className="grid grid-cols-3 gap-2">
         {songs.map((song) => {
