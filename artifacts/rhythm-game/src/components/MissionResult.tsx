@@ -2,7 +2,14 @@ import { RotateCcw, Check, Target } from "lucide-react";
 import { useT } from "../i18n";
 import { FullBadge } from "./FullBadge";
 import { Badge, bestBadge } from "./GradeBadge";
-import { gradeOf, type MissionBadge, type MissionDifficulty } from "../utils/mission";
+import {
+  badgeBonus,
+  gradeBonus,
+  gradeOf,
+  type MissionBadge,
+  type MissionDifficulty,
+  type MissionSubmitResult,
+} from "../utils/mission";
 import type { MissionRunSummary } from "../utils/missionRun";
 
 /**
@@ -32,10 +39,13 @@ export function missionBadgeOf(summary: MissionRunSummary): MissionBadge | null 
 
 export function MissionResult({
   summary,
+  serverBonus,
   onRetry,
   onClose,
 }: {
   summary: MissionRunSummary;
+  /** 🎯 서버가 계산한 이번 주 총 버프·차액 (도착 전에는 이번 런 기준 표시) */
+  serverBonus?: MissionSubmitResult | null;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -49,6 +59,11 @@ export function MissionResult({
     return r ? gradeOf(r.accuracy, r.allCombo) : null;
   });
   const best = bestBadge(badge, ...perGrades);
+  const localSongBonus = perGrades.reduce((sum, g) => sum + gradeBonus(g), 0);
+  const localBadgeBonus = badgeBonus(badge);
+  const totalBonus = serverBonus?.bonus ?? Math.min(2000, localSongBonus + localBadgeBonus);
+  const shownBadgeBonus = serverBonus?.badgeBonus ?? localBadgeBonus;
+  const bonusDelta = serverBonus?.bonusDelta ?? null;
 
   return (
     <div
@@ -76,6 +91,29 @@ export function MissionResult({
                 ? t("3곡 모두 완주 — 뱃지는 3곡 평균 등급으로 결정돼요")
                 : t("3곡을 모두 완주하면 뱃지를 받아요")}
             </span>
+          )}
+        </div>
+
+        {/* 🎯 미션 추가 점수 — 최종 랭킹 점수에 합산 (그 주에만 해당) */}
+        <div
+          className="w-full rounded-xl border px-3 py-2.5 mb-4 text-center"
+          style={{ borderColor: "rgba(255,215,154,0.45)", background: "rgba(255,215,154,0.08)" }}
+          data-testid="mission-result-bonus"
+        >
+          <p className="text-amber-200 font-black text-sm tabular-nums">
+            {bonusDelta !== null && bonusDelta > 0
+              ? t("그레이드 상승! +{delta}점 더 받았어요 · 미션 추가 점수 +{total}점", {
+                  delta: bonusDelta.toLocaleString(),
+                  total: totalBonus.toLocaleString(),
+                })
+              : t("미션 추가 점수 +{total}점! 랭킹에 반영됐어요 🎉", {
+                  total: totalBonus.toLocaleString(),
+                })}
+          </p>
+          {shownBadgeBonus > 0 && (
+            <p className="text-white/45 text-[10px] mt-1 tabular-nums">
+              {t("뱃지 보너스 +{n}점 포함", { n: shownBadgeBonus.toLocaleString() })}
+            </p>
           )}
         </div>
 
@@ -113,6 +151,12 @@ export function MissionResult({
                       <Badge value={gradeOf(r.accuracy, r.allCombo)} size="sm" />
                       <p className="text-white/35 text-[9px] tabular-nums">
                         {r.accuracy.toFixed(1)}%
+                      </p>
+                      <p
+                        className="text-amber-200 text-[10px] font-black tabular-nums"
+                        data-testid="mission-result-song-bonus"
+                      >
+                        +{(serverBonus?.perSongBonus?.[i] ?? gradeBonus(gradeOf(r.accuracy, r.allCombo))).toLocaleString()}
                       </p>
                     </div>
                   ) : (
@@ -153,7 +197,7 @@ export function MissionResult({
         </button>
 
         <p className="text-white/25 text-[10px] text-center leading-relaxed mt-4">
-          {t("뱃지는 랭킹 내 이름 옆에도 공개돼요 · 미션은 매주 일요일 00:00에 새로 시작")}
+          {t("추가 점수는 그 주에만 해당해요 · 매주 일요일 00:00에 랭킹과 함께 리셋돼요")}
         </p>
       </div>
     </div>

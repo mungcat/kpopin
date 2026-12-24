@@ -4,17 +4,18 @@ import {
   bumpOncePerDay,
   comboCeilingForRun,
   countPlayLog,
+  finalScoreOf,
   flagScore,
   getChart,
   getChartMetaByVideoId,
+  getFinalScoreRank,
   getMissionAchievementsByVid,
   getPlayEntry,
   getPlayLog,
   getPlaySummaries,
+  getRankedScores,
   getRunPlays,
   getScore,
-  getScoreRank,
-  getTopScores,
   hashScoreVid,
   isAbusiveCombo,
   kstDay,
@@ -62,12 +63,20 @@ function publicRow(
     badge: string | null;
     badgeRank: number;
     best?: string | null;
+    bonus?: number;
+    songBonus?: number;
+    badgeBonus?: number;
+    perSongBonus?: number[];
   } = {
     stars: 0,
     grades: [],
     badge: null,
     badgeRank: 0,
     best: null,
+    bonus: 0,
+    songBonus: 0,
+    badgeBonus: 0,
+    perSongBonus: [],
   },
   /** 🏆 펼치기용 — 공개 키(주차 한정 불투명 토큰) + 곡 수 + **랭킹에 등록된 곡(그 곡의 기록)**
    *  (2026-11-28 종호님: "그냥 플레이 로그 말고 등록한 곡 기록을 보여줘") */
@@ -96,11 +105,20 @@ function publicRow(
     runTotal?: number;
   } = {},
 ) {
+  const missionBonus = ach.bonus ?? 0;
   return {
     rank,
     nickname: row.nickname,
     comment: row.comment,
+    /** 기본 콤보 (미션 버프 제외) — `combo` 는 기존 클라이언트 호환용 같은 값 */
     combo: row.combo,
+    baseCombo: row.combo,
+    /** 🎯 이번 주 미션 추가 점수와 최종 랭킹 점수(정렬 기준) */
+    missionBonus,
+    missionSongBonus: ach.songBonus ?? 0,
+    missionBadgeBonus: ach.badgeBonus ?? 0,
+    perSongBonus: ach.perSongBonus ?? [],
+    finalScore: row.combo + missionBonus,
     score: row.score,
     accuracy: Math.round(row.accuracy * 10) / 10,
     videoId: row.videoId,
@@ -149,8 +167,8 @@ router.get("/scores/top", (req, res) => {
     const weekStart = kstWeekStart();
     const mine = VID_RE.test(rawVid) ? getScore(hashScoreVid(rawVid), weekStart) : null;
 
-    // 🎯 이름 옆 **개인 업적 뱃지** — 이번 주 미션 진행(곡별 등급 + 합산 뱃지)을 한 번에 모아 공개한다.
-    const top = getTopScores(limit, weekStart);
+    // 🎯 최종 점수(기본 콤보 + 이번 주 미션 버프) 기준 탑 N — 버프로 진입할 사람까지 포함해 정렬한다.
+    const top = getRankedScores(limit, weekStart);
     const vids = [
       ...new Set([...top.map((r) => r.vid), ...(mine ? [mine.vid] : [])]),
     ];
@@ -191,19 +209,19 @@ router.get("/scores/top", (req, res) => {
       };
     };
 
-    // 동률은 같은 순위(competition ranking: 1,2,2,4) — `me.rank`(getScoreRank) 와 계산식이 일치해야
-    // 목록의 순위와 "내 순위"가 어긋나지 않는다(2026-10-24 실측으로 발견).
-    let prevCombo = -1;
+    // 동률은 같은 순위(competition ranking: 1,2,2,4) — 최종 점수 기준이며
+    // `me.rank`(getFinalScoreRank)와 계산식이 일치해야 목록과 "내 순위"가 어긋나지 않는다.
+    let prevFinal = -1;
     let prevRank = 0;
     const rows = top.map((r, i) => {
-      const rank = r.combo === prevCombo ? prevRank : i + 1;
-      prevCombo = r.combo;
+      const rank = r.finalScore === prevFinal ? prevRank : i + 1;
+      prevFinal = r.finalScore;
       prevRank = rank;
       return publicRow(
         r,
         rank,
         mine ? r.vid === mine.vid : false,
-        achByVid.get(r.vid),
+        achByVid.get(r.vid) ?? r.achievement ?? undefined,
         playOf(r),
       );
     });
@@ -212,7 +230,7 @@ router.get("/scores/top", (req, res) => {
       me: mine
         ? publicRow(
             mine,
-            getScoreRank(mine.combo, weekStart),
+            getFinalScoreRank(finalScoreOf(mine, weekStart), weekStart),
             true,
             achByVid.get(mine.vid),
             playOf(mine),
@@ -238,7 +256,14 @@ router.get("/scores/me", (req, res) => {
     // 🏅 내 기록에도 개인 업적 뱃지를 함께 (랭킹 목록과 같은 모양 유지)
     const ach = mine ? getMissionAchievementsByVid(weekStart, [myVid]).get(myVid) : undefined;
     res.json({
-      me: mine ? publicRow(mine, getScoreRank(mine.combo, weekStart), true, ach) : null,
+      me: mine
+        ? publicRow(
+            mine,
+            getFinalScoreRank(finalScoreOf(mine, weekStart), weekStart),
+            true,
+            ach,
+          )
+        : null,
     });
   } catch {
     res.status(500).json({ error: "DB error" });
@@ -278,6 +303,12 @@ router.post(
       const vid = hashScoreVid(rawVid);
       const weekStart = kstWeekStart();
       const existing = getScore(vid, weekStart);
+      /** 🎯 순위·행은 최종 점수(기본 콤보 + 이번 주 미션 버프) 기준으로 만든다 */
+      const rankRow = (r: ScoreRow) => {
+        const ach = getMissionAchievementsByVid(weekStart, [r.vid]).get(r.vid);
+        const rank = getFinalScoreRank(r.combo + (ach?.bonus ?? 0), weekStart);
+        return { rank, row: publicRow(r, rank, true, ach) };
+      };
 
       // 🤖 **오토플레이 기록은 랭킹에 올리지 않는다** (2026-10-24 사용자 지적 → 어뷰징 방지)
       //  클라이언트도 오토플레이 중엔 등록화면을 띄우지 않지만, 위조 클라이언트를 막기 위해 서버에서도 거부한다.
@@ -304,11 +335,11 @@ router.post(
        *  · 하루 1회 토큰은 **첫 등록(신규 행 생성)** 에만 소비한다(분당 요청 제한은 별도로 유지).
        */
       if (existing && combo <= existing.combo) {
-        const rank = getScoreRank(existing.combo, weekStart);
+        const { rank, row } = rankRow(existing);
         res.json({
           updated: false,
           rank,
-          row: publicRow(existing, rank, true),
+          row,
           error: msg(
             lang,
             "이미 더 높은 기록이 있어요 — 기존 기록을 유지합니다",
@@ -320,15 +351,16 @@ router.post(
 
       // 첫 등록만 하루 1회 토큰을 소비(개선 제출은 위에서 통과됨).
       if (!existing && !bumpOncePerDay("score", clientIp(req), vid, kstDay())) {
-        const mine = getScore(vid);
+        const mine = getScore(vid, weekStart);
+        const ranked = mine ? rankRow(mine) : null;
         res.status(429).json({
           error: msg(
             lang,
             "오늘은 이미 랭킹을 등록했어요. 내일 다시 도전해주세요!",
             "Ranking already submitted today — try again tomorrow!",
           ),
-          rank: mine ? getScoreRank(mine.combo, weekStart) : null,
-          row: mine ? publicRow(mine, getScoreRank(mine.combo, weekStart), true) : null,
+          rank: ranked?.rank ?? null,
+          row: ranked?.row ?? null,
         });
         return;
       }
@@ -370,19 +402,11 @@ router.post(
       if (isAbusiveCombo(combo, ceiling)) {
         flagScore(vid, `이 런에서 불가능한 콤보 ${combo} (그 런 누적 상한 ${ceiling})`);
         const flaggedRow = getScore(vid, weekStart) ?? row;
-        res.json({
-          updated,
-          rank: getScoreRank(flaggedRow.combo, weekStart),
-          row: publicRow(flaggedRow, getScoreRank(flaggedRow.combo, weekStart), true),
-        });
+        res.json({ updated, ...rankRow(flaggedRow) });
         return;
       }
 
-      res.json({
-        updated,
-        rank: getScoreRank(row.combo, weekStart),
-        row: publicRow(row, getScoreRank(row.combo, weekStart), true),
-      });
+      res.json({ updated, ...rankRow(row) });
     } catch {
       res.status(500).json({ error: "DB error" });
     }

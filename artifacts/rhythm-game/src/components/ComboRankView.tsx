@@ -105,7 +105,7 @@ function RankHeader() {
       {/* 왼쪽 = 설명 (왼쪽 정렬) */}
       <div className="min-w-0 flex-1">
         <p className="text-[10px] leading-snug text-white/55">
-          {t("세션 최고 콤보 = 이어하기로 곡을 넘어가며 쌓인 최대 콤보예요")}
+          {t("최종 점수 = 세션 최고 콤보 + 이번 주 미션 추가 점수예요")}
         </p>
         <p className="mt-0.5 text-[10px] font-bold leading-snug text-white/35">
           {t("매주 일요일 00:00 초기화")}
@@ -124,6 +124,41 @@ function RankHeader() {
           {unit ? <span className="text-[11px] font-bold opacity-70">{t("초")}</span> : null}
         </p>
       </div>
+    </div>
+  );
+}
+
+/** 🎯 미션 추가 점수 안내 박스 (접기/펼치기) */
+function MissionBonusGuide() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className="rounded-xl border px-3 py-2"
+      style={{ borderColor: "rgba(255,215,154,0.35)", background: "rgba(255,215,154,0.07)" }}
+      data-testid="mission-bonus-guide"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-2 text-left"
+        style={{ touchAction: "manipulation" }}
+      >
+        <span className="text-[11px] font-black text-amber-200">
+          {t("🎯 주간 미션곡 3곡을 깨면 그레이드만큼 랭킹 점수가 올라요!")}
+        </span>
+        <ChevronDown
+          className={`ml-auto w-3.5 h-3.5 shrink-0 text-white/45 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div className="mt-2 flex flex-col gap-1 text-[10px] leading-relaxed text-white/55">
+          <p>{t("이번 주 미션곡을 완주하면 곡마다 그레이드에 따라 추가 점수가 붙어요. (D +10 · C +20 · B +40 · A +80 · S +150, 올콤보 +250, 퍼펙트 +400)")}</p>
+          <p>{t("3곡 모두 A 이상이면 트리플A +150, 모두 S 이상이면 트리플S +400, 모두 올콤보면 +800이 더 붙어요.")}</p>
+          <p>{t("곡마다 최고 그레이드 하나만 인정되고, 그 주 안에서는 더 좋은 기록으로 갱신할 수 있어요. 추가 점수는 매주 일요일 00:00에 랭킹과 함께 리셋돼요. 오토플레이 기록은 인정되지 않아요.")}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -240,6 +275,7 @@ export function ComboRankView() {
     <div className="flex flex-col gap-3" data-testid="combo-rank-view">
       {/* 🏆 기준 설명 + 초기화 카운트다운 + 새로고침 = **한 박스** (2026-12-09 종호님: 공간 절약) */}
       <RankHeader />
+      <MissionBonusGuide />
 
       {me && (
         <div
@@ -287,7 +323,8 @@ export function ComboRankView() {
                 >
                   <Badge value={bestOf(me)} size="xs" />
                 </span>
-              ) : (
+              ) : null}
+              {(me.missionBonus ?? 0) === 0 ? (
                 <button
                   onClick={scrollToMission}
                   data-testid="mission-cta"
@@ -301,7 +338,7 @@ export function ComboRankView() {
                   {t("위클리 미션 도전하기")}
                   <span aria-hidden className="opacity-75">↓</span>
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
           <div className="text-right shrink-0">
@@ -313,9 +350,19 @@ export function ComboRankView() {
                 🚫 {t("어뷰징 감지")}
               </p>
             ) : (
-              <p className="text-pink-200 font-black text-sm tabular-nums">
-                {me.combo.toLocaleString()}
-              </p>
+              <>
+                <p className="text-pink-200 font-black text-sm tabular-nums" data-testid="my-final-score">
+                  {(me.finalScore ?? me.combo).toLocaleString()}
+                </p>
+                {(me.missionBonus ?? 0) > 0 && (
+                  <p className="text-white/40 text-[9px] tabular-nums" data-testid="my-score-breakdown">
+                    {t("기본 {base} + 미션 {bonus}", {
+                      base: me.combo.toLocaleString(),
+                      bonus: (me.missionBonus ?? 0).toLocaleString(),
+                    })}
+                  </p>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -469,12 +516,21 @@ export function ComboRankView() {
                       </p>
                     ) : (
                       <>
-                        <p className="text-white font-black text-xs tabular-nums">
-                          {r.combo.toLocaleString()}
+                        <p className="text-white font-black text-xs tabular-nums" data-testid="rank-final-score">
+                          {(r.finalScore ?? r.combo).toLocaleString()}
                         </p>
-                        <p className="text-white/25 text-[9px] tabular-nums">
-                          {r.score.toLocaleString()} · {r.accuracy}%
-                        </p>
+                        {(r.missionBonus ?? 0) > 0 ? (
+                          <p className="text-amber-200/70 text-[9px] tabular-nums" data-testid="rank-score-breakdown">
+                            {t("기본 {base} + 미션 {bonus}", {
+                              base: r.combo.toLocaleString(),
+                              bonus: (r.missionBonus ?? 0).toLocaleString(),
+                            })}
+                          </p>
+                        ) : (
+                          <p className="text-white/25 text-[9px] tabular-nums">
+                            {r.score.toLocaleString()} · {r.accuracy}%
+                          </p>
+                        )}
                       </>
                     )}
                   </div>
@@ -618,6 +674,21 @@ export function ComboRankView() {
                         data-testid="rank-reg-stats"
                       >
                         {`🏆 ${r.regTitle} · ${t("곡 콤보 {n}", { n: (r.regCombo ?? 0).toLocaleString() })} · ${t("정확도 {n}%", { n: r.regAccuracy ?? 0 })} · ${t("{n}점", { n: (r.regScore ?? 0).toLocaleString() })}`}
+                      </p>
+                    )}
+                    {(r.missionBonus ?? 0) > 0 && (
+                      <p
+                        className="mt-2 text-[10px] text-amber-200/80 leading-relaxed"
+                        data-testid="rank-mission-breakdown"
+                      >
+                        {t("🎯 미션 내역: 곡별 {songs} · 뱃지 +{badge} = +{total}점", {
+                          songs: (r.perSongBonus ?? []).map((n) => `+${n}`).join(" / ") || "+0",
+                          badge: (r.missionBadgeBonus ?? 0).toLocaleString(),
+                          total: (r.missionBonus ?? 0).toLocaleString(),
+                        })}
+                        {(r.grades ?? []).some(Boolean)
+                          ? ` (${(r.grades ?? []).map((g) => g ?? "—").join(" · ")})`
+                          : ""}
                       </p>
                     )}
                     {/* 🏁 이 순서대로 따라하기 — 런 전체를 그대로 (역전하는 재미) */}

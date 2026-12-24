@@ -5,7 +5,9 @@ import { FullBadge } from "./FullBadge";
 import { Badge, bestBadge } from "./GradeBadge";
 import {
   fetchMission,
+  nextGradeHint,
   startMissionRunFlow,
+  MISSION_BONUS_TABLE,
   type MissionDifficulty,
   type MissionResponse,
 } from "../utils/mission";
@@ -31,6 +33,56 @@ const DIFF_LABEL: Record<MissionDifficulty, string> = {
   hard: "어려움",
   longform: "롱폼",
 };
+
+/** 🎯 홈 배너 — 미션 버프 안내 + 내 현재 총 추가 점수 (누르면 랭킹 탭 미션 코너로) */
+export function MissionBuffBanner({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
+  const [bonus, setBonus] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchMission()
+      .then((d) => {
+        if (alive) setBonus(d.me?.bonus ?? 0);
+      })
+      .catch(() => {
+        if (alive) setBonus(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (bonus === null) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid="mission-buff-banner"
+      className="w-full flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-left transition-transform active:scale-[0.99]"
+      style={{
+        touchAction: "manipulation",
+        borderColor: "rgba(255,215,154,0.4)",
+        background: "linear-gradient(90deg, rgba(255,95,162,0.16), rgba(255,215,154,0.12))",
+      }}
+    >
+      <Target className="w-4 h-4 shrink-0 text-amber-200" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12px] font-black text-white truncate">
+          {t("🎯 이번 주 미션곡을 깨면 랭킹 추가 점수!")}
+        </span>
+        <span className="block text-[10px] text-white/50 truncate">
+          {bonus > 0
+            ? t("내 미션 +{n}점 · 더 좋은 그레이드로 갱신할 수 있어요", { n: bonus.toLocaleString() })
+            : t("미션곡을 깨면 추가 점수가 붙어요")}
+        </span>
+      </span>
+      {bonus > 0 && (
+        <span className="shrink-0 text-amber-200 text-[12px] font-black tabular-nums">
+          +{bonus.toLocaleString()}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export function MissionCorner() {
   const t = useT();
@@ -74,6 +126,8 @@ export function MissionCorner() {
   );
   /** 🏅 이번 주 내 **최고 등급 뱃지 하나** (뱃지는 하나만 — 2026-11-10 종호님) */
   const myBest = bestBadge(badge, ...grades);
+  const table = data.bonusTable ?? MISSION_BONUS_TABLE;
+  const myBonus = me?.bonus ?? 0;
 
   // 이번 세션의 런 진행(연속 플레이 중 어디까지 했나) — 버튼 라벨에 쓴다
   const run = getMissionRun();
@@ -110,6 +164,17 @@ export function MissionCorner() {
           {/* 🏅 별(★) 대신 **최고 등급 뱃지 하나만** (2026-11-10 종호님) */}
           <span className="flex items-center gap-1" data-testid="mission-best">
             <Badge value={myBest} size="xs" />
+          </span>
+          <span
+            className="text-[9px] font-black px-1.5 py-0.5 rounded-full tabular-nums"
+            style={{
+              background: "rgba(255,215,154,0.15)",
+              color: "#FFD79A",
+              border: "1px solid rgba(255,215,154,0.35)",
+            }}
+            data-testid="mission-my-bonus"
+          >
+            {t("미션 +{n}점", { n: myBonus.toLocaleString() })}
           </span>
         </span>
       </div>
@@ -172,7 +237,38 @@ export function MissionCorner() {
                         {per.accuracy.toFixed(1)}%
                       </span>
                     )}
+                    {(per?.bonus ?? 0) > 0 && (
+                      <span
+                        className="text-[9px] font-black leading-none tabular-nums text-amber-200"
+                        data-testid="mission-song-bonus"
+                      >
+                        +{(per?.bonus ?? 0).toLocaleString()}
+                      </span>
+                    )}
                   </div>
+                  {(() => {
+                    const hint = nextGradeHint(per, table);
+                    if (!hint) return null;
+                    return (
+                      <p
+                        className="text-white/45 text-[8px] leading-tight truncate mt-0.5"
+                        data-testid="mission-next-grade"
+                      >
+                        {per?.cleared
+                          ? hint.needAccuracy !== null
+                            ? t("다음 {grade} +{bonus} · 정확도 {acc}%↑", {
+                                grade: hint.grade,
+                                bonus: hint.bonus,
+                                acc: hint.needAccuracy,
+                              })
+                            : t("다음 {grade} +{bonus} · 노미스", {
+                                grade: hint.grade,
+                                bonus: hint.bonus,
+                              })
+                          : t("완주하면 +{n}점부터", { n: hint.bonus })}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -209,11 +305,11 @@ export function MissionCorner() {
 
       <p className="text-white/25 text-[10px] leading-relaxed mt-1.5">
         {badge
-          ? t("3곡 모두 완주 — 뱃지 획득! 뱃지는 랭킹 내 이름 옆에 공개돼요")
+          ? t("3곡 모두 완주 — 뱃지 획득! 추가 점수는 랭킹 최종 점수에 합산돼요")
           : t("3곡을 순서대로 연속 플레이해야 뱃지를 받아요 · 따로 하면 인정되지 않아요")}
       </p>
       <p className="text-white/25 text-[10px] leading-relaxed">
-        {t("매주 일요일 00:00에 새 미션으로 바뀌어요 · 3곡 모두 완주하면 뱃지")}
+        {t("추가 점수는 그 주에만 해당해요 · 매주 일요일 00:00에 랭킹과 함께 리셋돼요")}
       </p>
     </section>
   );

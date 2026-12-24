@@ -59,7 +59,12 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { RankingRegister } from "../components/RankingRegister";
 import { fetchTop, qualifiesForRanking, RANK_CUTOFF, type ScoreRow } from "../utils/scores";
-import { playMissionSong, submitMissionResult } from "../utils/mission";
+import {
+  fetchMission,
+  playMissionSong,
+  submitMissionResult,
+  type MissionSubmitResult,
+} from "../utils/mission";
 import {
   clearMissionRun,
   isMissionRunSong,
@@ -340,6 +345,9 @@ export default function ResultPage() {
    *  · 3곡이 모두 채워지면 **미션 전용 리절트**를 띄운다(일반 리절트보다 우선).
    */
   const [missionSummary, setMissionSummary] = useState<MissionRunSummary | null>(null);
+  /** 🎯 서버 계산 버프(총합·차액) — 미션 리절트 표시 + 랭킹 자격 판정이 같은 제출을 기다린다 */
+  const [missionBonusInfo, setMissionBonusInfo] = useState<MissionSubmitResult | null>(null);
+  const missionSubmitRef = useRef<Promise<MissionSubmitResult | null> | null>(null);
 
   useEffect(() => {
     if (!videoId || editorTest || makingMode) return;
@@ -347,7 +355,12 @@ export default function ResultPage() {
     if (!isMissionRunSong(videoId)) return; // 미션 런 밖(따로 플레이)은 기록하지 않는다
     const allCombo = totalNotes > 0 && missCount === 0;
     recordMissionRunResult({ videoId, accuracy, rank: rank.label, allCombo });
-    void submitMissionResult({ videoId, accuracy, allCombo });
+    missionSubmitRef.current = submitMissionResult({ videoId, accuracy, allCombo }).then(
+      (info) => {
+        if (info) setMissionBonusInfo(info);
+        return info;
+      },
+    );
     if (missionRunJustCompleted(videoId)) setMissionSummary(missionRunSummary());
     // 최초 1회만 (결과 화면당 1회)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -404,6 +417,10 @@ export default function ResultPage() {
         // 🤖 **오토플레이 기록은 랭킹 대상이 아니다** (2026-10-24 사용자 지적 → 어뷰징 방지)
         //  → 등록화면 자체를 띄우지 않는다(서버도 autoPlay 플래그를 거부한다).
         if (autoTainted()) return;
+        // 🎯 방금 끝낸 미션곡 버프가 먼저 반영돼야 최종 점수 자격 판정이 맞는다
+        const submitted = missionSubmitRef.current
+          ? await missionSubmitRef.current.catch(() => null)
+          : null;
         const { rows, me: mine } = await fetchTop(RANK_CUTOFF);
         if (!alive) return;
         const sessionBest = Math.max(getSessionStats().bestCombo || 0, maxCombo, combo);
@@ -419,7 +436,18 @@ export default function ResultPage() {
         //     **탑10 10위 초과(또는 10개 미만) + 내 기기 기록보다 높음** (사용자 확정 규칙).
         //   세션 통계도 주가 바뀌면 자동 리셋된다(utils/autoNext.ts 의 currentWeekKey).
         // 🎛️ 메이킹 출신 플레이(내 채보 테스트)는 랭킹 등록 대상이 아니다 — 화면을 띄우지 않는다 (2026-11-07)
-        if (!makingMode && qualifiesForRanking(sessionBest, rows, mine?.combo ?? 0)) {
+        // 내 현재 버프: 방금 제출 결과 → 내 랭킹 행 → 미션 조회 순으로 확정한다
+        let myBonus = submitted?.bonus ?? mine?.missionBonus ?? null;
+        if (myBonus === null) {
+          myBonus = await fetchMission()
+            .then((d) => d.me?.bonus ?? 0)
+            .catch(() => 0);
+        }
+        if (!alive) return;
+        if (
+          !makingMode &&
+          qualifiesForRanking(sessionBest, rows, mine?.combo ?? 0, myBonus)
+        ) {
           setRankRows(rows);
           setRankPhase("register");
         }
@@ -1016,6 +1044,7 @@ export default function ResultPage() {
     return (
       <MissionResult
         summary={missionSummary}
+        serverBonus={missionBonusInfo}
         onRetry={retryMission}
         onClose={() => setMissionSummary(null)}
       />

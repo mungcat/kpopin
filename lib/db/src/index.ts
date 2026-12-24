@@ -789,6 +789,83 @@ export function getScoreRank(combo: number, weekStart?: string): number {
   return Number(row?.n ?? 0) + 1;
 }
 
+/**
+ * 🎯 미션 버프가 반영된 랭킹 행 (2026-12-27 적용)
+ *
+ * 최종 랭킹 점수 = 기본 콤보(`combo`) + 이번 주 미션 추가 점수(`missionBonus`).
+ * 버프는 주차 키(`weekStart` = 일요일 00:00 KST 경계)로만 계산하므로,
+ * 주가 바뀌면 지난주 버프는 자동으로 사라지고 새 주 미션으로 다시 쌓인다.
+ */
+export interface RankedScoreRow extends ScoreRow {
+  missionBonus: number;
+  missionSongBonus: number;
+  missionBadgeBonus: number;
+  finalScore: number;
+  achievement: MissionAchievement | null;
+}
+
+function allScoreRows(weekStart?: string): ScoreRow[] {
+  const rows = (
+    weekStart
+      ? db.prepare(`SELECT * FROM scores WHERE day >= ?`).all(weekStart)
+      : db.prepare(`SELECT * FROM scores`).all()
+  ) as any[];
+  return rows.map(mapScore);
+}
+
+function withMissionBonus(rows: ScoreRow[], weekStart: string): RankedScoreRow[] {
+  const achByVid = getMissionAchievementsByVid(
+    weekStart,
+    rows.map((r) => r.vid),
+  );
+  return rows
+    .map((row) => {
+      const achievement = achByVid.get(row.vid) ?? null;
+      const missionBonus = achievement?.bonus ?? 0;
+      return {
+        ...row,
+        missionBonus,
+        missionSongBonus: achievement?.songBonus ?? 0,
+        missionBadgeBonus: achievement?.badgeBonus ?? 0,
+        finalScore: row.combo + missionBonus,
+        achievement,
+      };
+    })
+    .sort((a, b) => {
+      if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
+      // 동률이면 최종 점수에 먼저 도달한 쪽이 위 (기본 기록 갱신/버프 획득 중 늦은 쪽 = 도달 시각)
+      const aAt = Math.max(a.updatedAt, a.achievement?.bonusUpdatedAt ?? 0);
+      const bAt = Math.max(b.updatedAt, b.achievement?.bonusUpdatedAt ?? 0);
+      if (aAt !== bAt) return aAt - bAt;
+      return b.combo - a.combo;
+    });
+}
+
+/**
+ * 최종 점수(기본 콤보 + 미션 버프) 기준 탑 N.
+ * ⚠️ 기본 콤보만으로 먼저 자르면 버프로 진입할 사람이 누락되므로, 이번 주 전원을 합산한 뒤 자른다.
+ */
+export function getRankedScores(limit: number = 10, weekStart: string): RankedScoreRow[] {
+  const n = Math.max(1, Math.min(100, Math.floor(limit)));
+  return withMissionBonus(allScoreRows(weekStart), weekStart).slice(0, n);
+}
+
+/** 최종 점수 기준 순위 — 나보다 최종 점수가 높은 사람 수 + 1 (동률은 같은 순위) */
+export function getFinalScoreRank(finalScore: number, weekStart: string): number {
+  const target = Math.floor(finalScore);
+  return (
+    withMissionBonus(allScoreRows(weekStart), weekStart).filter(
+      (r) => r.finalScore > target,
+    ).length + 1
+  );
+}
+
+/** 한 기기의 최종 점수(기본 콤보 + 이번 주 미션 버프) */
+export function finalScoreOf(row: ScoreRow, weekStart: string): number {
+  const ach = getMissionAchievementsByVid(weekStart, [row.vid]).get(row.vid);
+  return row.combo + (ach?.bonus ?? 0);
+}
+
 /** 기기당 1행 upsert — 기존 기록보다 콤보가 높을 때만 갱신한다 */
 export function upsertScore(input: UpsertScoreInput): {
   updated: boolean;
@@ -1413,6 +1490,10 @@ export interface MissionWeekSnapshot {
   stars: Record<string, number>;
   /** { NONE, AAA, SSS, ALLCOMBO } — 뱃지 분포 */
   badges: Record<string, number>;
+  /** 🎯 미션 버프 분포 (2026-12-27~) — 구 스냅샷에는 없을 수 있다 */
+  bonusUsers?: number;
+  bonusAvg?: number;
+  bonusMax?: number;
 }
 
 export interface MissionWeek {
@@ -1504,7 +1585,83 @@ export const MISSION_BADGE_RANK: Record<MissionBadge, number> = {
   AAA: 1,
 };
 
-/** 랭킹 공개용 개인 업적 — 곡별 등급 + 합산 뱃지 */
+/* ------------------------------------------------------------------ */
+/* 🎯 미션 버프 — 그레이드·뱃지 추가 점수 (2026-12-24 기획, 12-27 적용) */
+/*   · 최종 랭킹 점수 = 기본 콤보 + 미션 추가 점수                      */
+/*   · 곡당 최고 그레이드 1개만 · 뱃지는 상위 1개만 · 전체 상한 +2,000  */
+/*   · 그 주에만 해당한다(주차 키 기준 계산 → 리셋과 함께 초기화)         */
+/*   · 그 주 안에서는 최고 기록 갱신 가능 — 그레이드가 오르면 차액만 반영 */
+/*     (곡별 최고 기록만 남기는 mission_progress 구조가 이를 보장한다)    */
+/*   · 점수표는 이 상수 하나로 관리한다(첫 주 분포 보고 조정 가능)        */
+/* ------------------------------------------------------------------ */
+
+export const MISSION_GRADE_BONUS: Record<MissionGrade, number> = {
+  D: 10,
+  C: 20,
+  B: 40,
+  A: 80,
+  S: 150,
+  ALLCOMBO: 250,
+  PERFECT: 400,
+};
+
+export const MISSION_BADGE_BONUS: Record<MissionBadge, number> = {
+  AAA: 150,
+  SSS: 400,
+  ALLCOMBO: 800,
+};
+
+export const MISSION_BONUS_MAX = 2000;
+
+export interface MissionBonusBreakdown {
+  /** 미션곡 순서(쉬움→어려움→롱폼)와 같은 순서의 곡별 추가 점수 */
+  perSongBonus: number[];
+  grades: (MissionGrade | null)[];
+  badge: MissionBadge | null;
+  songBonus: number;
+  badgeBonus: number;
+  /** 곡별 + 뱃지 (상한 적용 후) */
+  total: number;
+}
+
+/**
+ * 미션 진행 기록 → 추가 점수 내역. **서버에서만 계산**한다(클라이언트 제출값 불신).
+ * `songs` 를 주면 그 3곡 순서로 정렬하고, 미완주 곡은 0점이다.
+ */
+export function computeMissionBonus(
+  per: MissionProgressRow[],
+  songs?: MissionSong[],
+): MissionBonusBreakdown {
+  const byVideo = new Map(per.map((p) => [p.videoId, p]));
+  const aligned: MissionProgressRow[] =
+    songs && songs.length > 0
+      ? songs.map(
+          (s) =>
+            byVideo.get(s.videoId) ?? {
+              videoId: s.videoId,
+              cleared: false,
+              accuracy: 0,
+              allCombo: false,
+              updatedAt: 0,
+            },
+        )
+      : per.slice(0, 3);
+  const grades = aligned.map((p) => perSongGrade(p));
+  const perSongBonus = grades.map((g) => (g ? MISSION_GRADE_BONUS[g] : 0));
+  const songBonus = perSongBonus.reduce((a, b) => a + b, 0);
+  const badge = computeMissionBadge(aligned);
+  const badgeBonus = badge ? MISSION_BADGE_BONUS[badge] : 0;
+  return {
+    perSongBonus,
+    grades,
+    badge,
+    songBonus,
+    badgeBonus,
+    total: Math.min(MISSION_BONUS_MAX, songBonus + badgeBonus),
+  };
+}
+
+/** 랭킹 공개용 개인 업적 — 곡별 등급 + 합산 뱃지 + 🎯 미션 버프 내역 */
 export interface MissionAchievement {
   stars: number;
   grades: (MissionGrade | null)[];
@@ -1512,6 +1669,14 @@ export interface MissionAchievement {
   badgeRank: number;
   /** 🏅 화면에 **하나만** 표시하는 최고 뱃지 (2026-11-10 종호님: "뱃지는 하나만, 제일 높은 등급") */
   best: MissionBestBadge | null;
+  /** 🎯 미션 추가 점수 총합 (곡별 + 뱃지, 상한 +2,000) */
+  bonus: number;
+  songBonus: number;
+  badgeBonus: number;
+  /** 미션곡 순서와 같은 순서의 곡별 추가 점수 */
+  perSongBonus: number[];
+  /** 버프가 마지막으로 바뀐 시각(동률 정렬용) */
+  bonusUpdatedAt: number;
 }
 
 /** 곡별 등급 + 3곡 합산 뱃지를 **하나의 서열**로 묶은 타입 (ALLCOMBO 는 양쪽 공통) */
@@ -1559,7 +1724,7 @@ export function getMissionAchievementsByVid(
   const marks = vids.map(() => "?").join(",");
   const rows = db
     .prepare(
-      `SELECT vid, video_id, cleared, accuracy, all_combo FROM mission_progress
+      `SELECT vid, video_id, cleared, accuracy, all_combo, updated_at FROM mission_progress
         WHERE week_key = ? AND vid IN (${marks})`,
     )
     .all(weekKey, ...vids) as any[];
@@ -1581,23 +1746,22 @@ export function getMissionAchievementsByVid(
       cleared: Number(r.cleared) === 1,
       accuracy: Number(r.accuracy) || 0,
       allCombo: Number(r.all_combo) === 1,
-      updatedAt: 0,
+      updatedAt: Number(r.updated_at) || 0,
     })) as MissionProgressRow[];
-    const byVideo = new Map(per.map((p) => [p.videoId, p]));
-    const grades: (MissionGrade | null)[] = songs.length
-      ? songs.map((s) =>
-          perSongGrade(
-            byVideo.get(s.videoId) ?? { cleared: false, accuracy: 0, allCombo: false },
-          ),
-        )
-      : per.map((p) => perSongGrade(p));
-    const badge = computeMissionBadge(per);
+    // 🎯 버프 내역이 곡별 등급·합산 뱃지의 단일 계산 경로다(표시와 점수가 어긋나지 않게)
+    const bonus = computeMissionBonus(per, songs);
+    const { grades, badge } = bonus;
     out.set(vid, {
       stars: countMissionStars(per),
       grades,
       badge,
       badgeRank: badge ? MISSION_BADGE_RANK[badge] : 0,
       best: bestMissionBadge(grades, badge),
+      bonus: bonus.total,
+      songBonus: bonus.songBonus,
+      badgeBonus: bonus.badgeBonus,
+      perSongBonus: bonus.perSongBonus,
+      bonusUpdatedAt: per.reduce((m, p) => Math.max(m, p.updatedAt), 0),
     });
   }
   return out;
@@ -1818,11 +1982,18 @@ export function writeMissionSnapshot(weekKey: string): MissionWeekSnapshot | nul
   }
   const stars: Record<string, number> = { "0": 0, "1": 0, "2": 0, "3": 0 };
   const badges: Record<string, number> = { NONE: 0, AAA: 0, SSS: 0, ALLCOMBO: 0 };
+  let bonusUsers = 0;
+  let bonusSum = 0;
+  let bonusMax = 0;
   for (const per of byVid.values()) {
     const s = String(countMissionStars(per));
     stars[s] = (stars[s] ?? 0) + 1;
     const b = computeMissionBadge(per) ?? "NONE";
     badges[b] = (badges[b] ?? 0) + 1;
+    const bonus = computeMissionBonus(per, week.songs).total;
+    if (bonus > 0) bonusUsers += 1;
+    bonusSum += bonus;
+    bonusMax = Math.max(bonusMax, bonus);
   }
   const snap: MissionWeekSnapshot = {
     weekKey,
@@ -1830,6 +2001,9 @@ export function writeMissionSnapshot(weekKey: string): MissionWeekSnapshot | nul
     users: byVid.size,
     stars,
     badges,
+    bonusUsers,
+    bonusAvg: byVid.size ? Math.round((bonusSum / byVid.size) * 10) / 10 : 0,
+    bonusMax,
   };
   db.prepare(`UPDATE mission_weeks SET snapshot = ? WHERE week_key = ?`).run(
     JSON.stringify(snap),
