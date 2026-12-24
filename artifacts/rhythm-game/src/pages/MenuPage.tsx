@@ -24,7 +24,6 @@ import { BottomNav, VIEW_META, type MenuView } from "../components/BottomNav";
 import { clearPlayOrigin } from "../utils/playOrigin";   // 🚫 메이킹 출신 표시 해제 (2026-11-08)
 import { PlaylistView } from "../components/PlaylistView";
 import { ComboRankView } from "../components/ComboRankView";
-import { MissionBuffBanner } from "../components/MissionCorner";
 import { VersionChip } from "../components/FullBadge";
 import { MakingView } from "../components/MakingView";
 import { SocialLinks } from "../components/SocialLinks";
@@ -1300,9 +1299,6 @@ export default function MenuPage() {
               </div>
             )}
           </section>
-
-          {/* 🎯 미션 버프 배너 — 내 총 추가 점수 표시, 누르면 랭킹 탭으로 */}
-          <MissionBuffBanner onOpen={() => setViewMode("combo-top")} />
 
           {/* 랭킹 — 랜덤 추천이 메인 동선이 되면서 아래로 내렸다 */}
           <section data-testid="weekly-ranking">

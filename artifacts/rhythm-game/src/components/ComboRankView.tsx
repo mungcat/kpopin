@@ -9,7 +9,7 @@ import {
   type PlayRow,
 } from "../utils/playLog";
 import { MissionCorner } from "./MissionCorner";
-import { Badge } from "./GradeBadge";
+import { Badge, BADGE_TEXT_COLOR, type BadgeValue } from "./GradeBadge";
 import { ytThumbUrl } from "../utils/thumbFit";
 
 /**
@@ -128,61 +128,21 @@ function RankHeader() {
   );
 }
 
-/** 🎯 미션 추가 점수 안내 박스 (접기/펼치기) */
-function MissionBonusGuide() {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <div
-      className="rounded-xl border px-3 py-2"
-      style={{ borderColor: "rgba(255,215,154,0.35)", background: "rgba(255,215,154,0.07)" }}
-      data-testid="mission-bonus-guide"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center gap-2 text-left"
-        style={{ touchAction: "manipulation" }}
-      >
-        <span className="text-[11px] font-black text-amber-200">
-          {t("🎯 주간 미션곡 3곡을 깨면 그레이드만큼 랭킹 점수가 올라요!")}
-        </span>
-        <ChevronDown
-          className={`ml-auto w-3.5 h-3.5 shrink-0 text-white/45 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="mt-2 flex flex-col gap-1 text-[10px] leading-relaxed text-white/55">
-          <p>{t("이번 주 미션곡을 완주하면 곡마다 그레이드에 따라 추가 점수가 붙어요. (D +10 · C +20 · B +40 · A +80 · S +150, 올콤보 +250, 퍼펙트 +400)")}</p>
-          <p>{t("3곡 모두 A 이상이면 트리플A +150, 모두 S 이상이면 트리플S +400, 모두 올콤보면 +800이 더 붙어요.")}</p>
-          <p>{t("곡마다 최고 그레이드 하나만 인정되고, 그 주 안에서는 더 좋은 기록으로 갱신할 수 있어요. 추가 점수는 매주 일요일 00:00에 랭킹과 함께 리셋돼요. 오토플레이 기록은 인정되지 않아요.")}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
- * 🎯 뱃지 옆 미션 추가 점수 칩 (2026-12-24 종호님: *"랭킹 페이지에 뱃지옆에 +000 점수해서
- * 이 점수가 미션에 귀속된다를 알리고"*) — 오른쪽 작은 분리 표기만으론 출처가 안 읽혀서,
- * 닉네임·뱃지 바로 옆에 "🎯 미션 +650"으로 붙인다. 최종 점수는 오른쪽 큰 숫자 그대로.
+ * 뱃지 옆 미션 추가 점수 — 칩 없이 뱃지와 같은 색 텍스트로 "+650"만 (2026-12-24 종호님:
+ * *"뱃지옆에 뱃지랑 같은 색상의 텍스트로 +000 점수만있어도 알수있을듯... 너무 티내지말고 은근하게"*)
  */
-function MissionBonusChip({ bonus }: { bonus?: number }) {
+function MissionBonusText({ bonus, badge }: { bonus?: number; badge?: BadgeValue | null }) {
   const t = useT();
   if (!bonus || bonus <= 0) return null;
   return (
     <span
-      className="ml-1.5 inline-flex items-center align-middle text-[9px] font-black leading-none px-1.5 py-[3px] rounded-full tabular-nums whitespace-nowrap"
-      style={{
-        background: "rgba(255,215,154,0.16)",
-        color: "#FFD79A",
-        border: "1px solid rgba(255,215,154,0.45)",
-      }}
-      data-testid="rank-mission-chip"
+      className="ml-1 inline-flex items-center align-middle text-[10px] font-black leading-none tabular-nums whitespace-nowrap"
+      style={{ color: badge ? BADGE_TEXT_COLOR[badge] : "#FFD79A" }}
+      data-testid="rank-mission-bonus"
       title={t("미션 추가 점수")}
     >
-      {t("🎯 미션 +{n}", { n: bonus.toLocaleString() })}
+      +{bonus.toLocaleString()}
     </span>
   );
 }
@@ -299,7 +259,6 @@ export function ComboRankView() {
     <div className="flex flex-col gap-3" data-testid="combo-rank-view">
       {/* 🏆 기준 설명 + 초기화 카운트다운 + 새로고침 = **한 박스** (2026-12-09 종호님: 공간 절약) */}
       <RankHeader />
-      <MissionBonusGuide />
 
       {me && (
         <div
@@ -350,7 +309,7 @@ export function ComboRankView() {
               ) : null}
               {/* 🎯 뱃지 옆 미션 추가 점수 (2026-12-24) */}
               <span className="shrink-0">
-                <MissionBonusChip bonus={me.missionBonus} />
+                <MissionBonusText bonus={me.missionBonus} badge={bestOf(me)} />
               </span>
               {(me.missionBonus ?? 0) === 0 ? (
                 <button
@@ -521,7 +480,7 @@ export function ComboRankView() {
                         </span>
                       )}
                       {/* 🎯 뱃지 옆 미션 추가 점수 (2026-12-24) */}
-                      <MissionBonusChip bonus={r.missionBonus} />
+                      <MissionBonusText bonus={r.missionBonus} badge={bestOf(r)} />
                     </p>
                     {/* 🏆 접힘 요약 — 곡 수 + **랭킹에 등록한 곡** (🚫 블라인드 행은 감춘다) */}
                     {!r.flagged && (r.regTitle || played > 0) ? (
@@ -554,7 +513,7 @@ export function ComboRankView() {
                           {(r.finalScore ?? r.combo).toLocaleString()}
                         </p>
                         {(r.missionBonus ?? 0) > 0 ? (
-                          <p className="text-amber-200/70 text-[9px] tabular-nums" data-testid="rank-score-breakdown">
+                          <p className="text-white/40 text-[9px] tabular-nums" data-testid="rank-score-breakdown">
                             {t("기본 {base} + 미션 {bonus}", {
                               base: r.combo.toLocaleString(),
                               bonus: (r.missionBonus ?? 0).toLocaleString(),

@@ -173,6 +173,11 @@ export const EN_MODS: Record<string, string> = {
     "Bonus points are added to your final ranking score (base combo + mission) and shown as 🎯 Mission +pts next to your badge in the ranking.",
   "곡마다 최고 그레이드 하나만 인정돼요. 그 주 안에서는 다시 도전해 더 좋은 기록으로 갱신할 수 있고, 오른 만큼만 더 붙어요. 추가 점수는 그 주에만 해당해서 매주 일요일 00:00에 랭킹과 함께 리셋돼요.":
     "Only your best grade per song counts. Within the week you can retry to improve it and only the increase is added. Bonus points apply this week only and reset with the ranking every Sunday 00:00.",
+  "미션곡 그레이드만큼 랭킹 추가 점수 (최대 +{max}) · 그 주에만 해당, 일요일 00:00 리셋":
+    "Ranking bonus by mission grade (up to +{max}) · this week only, resets Sunday 00:00",
+  "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · 올콤보 +{ac} · 퍼펙트 +{pf} · 뱃지 최대 +{badge}":
+    "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · All Combo +{ac} · Perfect +{pf} · badge up to +{badge}",
+  "3곡 모두 완주 — 뱃지 획득!": "All 3 cleared — badge earned!",
 
   // ── 메뉴·리스트·결과·미션 누락 키 (2026-11-09 EN 누락 보완) ────────────────
   "5키 배열 그대로 7키로": "5K layout → 7K",
