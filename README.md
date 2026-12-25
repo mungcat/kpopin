@@ -4,6 +4,8 @@
 
 **Follow K-pop'in:** [YouTube](https://www.youtube.com/@play-kpopin) · [Instagram](https://www.instagram.com/play.kpop.in) · [Facebook](https://www.facebook.com/profile.php?id=61594720058730)
 
+**Devlog:** [Rhythm Game Devlog #1 — Why a busy office worker started making a K-pop rhythm game](docs/devlog/01-why-i-started.md)
+
 **Play K-pop right in your browser.** Paste a YouTube MV link, a chart is generated, and you tap along to the beat — no install, no app store.
 
 <p align="center">
