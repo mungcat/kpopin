@@ -3,6 +3,7 @@ import { Trophy, Sparkles, Loader2 } from "lucide-react";
 import { useT } from "../i18n";
 import { useConfigStore } from "../store/configStore";
 import { useGameStore } from "../store/gameStore";
+import { fetchMission } from "../utils/mission";
 import {
   fetchTop,
   RANK_CUTOFF,
@@ -45,6 +46,19 @@ export function RankingRegister({ combo, score, accuracy, chartId, videoId, rows
   /** 서버가 갱신하지 않은 경우(이미 더 높은 기록 보유) — '등록 완료' 대신 안내를 띄운다 */
   const [noChange, setNoChange] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 🎯 내 현재 미션 버프 — 최종 점수 미리보기용 */
+  const [missionBonus, setMissionBonus] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    fetchMission()
+      .then((d) => {
+        if (alive) setMissionBonus(d.me?.bonus ?? 0);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const myRowRef = useRef<HTMLDivElement>(null);
 
   // 등록 완료 → 내 순위 위에서부터 스크롤 → 짜잔
@@ -149,6 +163,15 @@ export function RankingRegister({ combo, score, accuracy, chartId, videoId, rows
         <p className="text-white/35 text-[10px] tabular-nums">
           {score.toLocaleString()} · {accuracy.toFixed(1)}%
         </p>
+        {missionBonus > 0 && (
+          <p className="text-amber-200/90 text-[11px] font-bold tabular-nums mt-1" data-testid="register-final-score">
+            {t("기본 {base} + 미션 {bonus} = 최종 {final}", {
+              base: combo.toLocaleString(),
+              bonus: missionBonus.toLocaleString(),
+              final: (combo + missionBonus).toLocaleString(),
+            })}
+          </p>
+        )}
       </div>
 
       {phase === "input" ? (
@@ -226,9 +249,19 @@ export function RankingRegister({ combo, score, accuracy, chartId, videoId, rows
                   <p className="text-white text-[11px] font-bold truncate">{r.nickname}</p>
                   {r.comment && <p className="text-white/40 text-[10px] truncate">{r.comment}</p>}
                 </div>
-                <p className="text-white font-black text-xs tabular-nums shrink-0">
-                  {r.combo.toLocaleString()}
-                </p>
+                <div className="text-right shrink-0">
+                  <p className="text-white font-black text-xs tabular-nums">
+                    {(r.finalScore ?? r.combo).toLocaleString()}
+                  </p>
+                  {(r.missionBonus ?? 0) > 0 && (
+                    <p className="text-amber-200/70 text-[9px] tabular-nums">
+                      {t("기본 {base} + 미션 {bonus}", {
+                        base: r.combo.toLocaleString(),
+                        bonus: (r.missionBonus ?? 0).toLocaleString(),
+                      })}
+                    </p>
+                  )}
+                </div>
               </div>
             ))}
           </div>

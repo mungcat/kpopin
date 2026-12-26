@@ -17,7 +17,15 @@ export interface ScoreRow {
   rank: number;
   nickname: string;
   comment: string;
+  /** 기본 콤보 (미션 버프 제외) */
   combo: number;
+  baseCombo?: number;
+  /** 🎯 이번 주 미션 추가 점수와 최종 랭킹 점수(정렬 기준 = 기본 + 미션) */
+  missionBonus?: number;
+  missionSongBonus?: number;
+  missionBadgeBonus?: number;
+  perSongBonus?: number[];
+  finalScore?: number;
   score: number;
   accuracy: number;
   videoId: string | null;

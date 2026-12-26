@@ -127,6 +127,57 @@ export const EN_MODS: Record<string, string> = {
     "All 3 cleared — the badge is decided by your grade across all 3",
   "뱃지는 랭킹 내 이름 옆에도 공개돼요 · 미션은 매주 일요일 00:00에 새로 시작":
     "Badges are shown publicly next to your name in the ranking · new missions every Sunday 00:00",
+  // 🎯 미션 버프 — 그레이드·뱃지 추가 점수 (2026-12-27 적용)
+  "최종 점수 = 세션 최고 콤보 + 이번 주 미션 추가 점수예요":
+    "Final score = best session combo + this week's mission bonus",
+  "🎯 주간 미션곡 3곡을 깨면 그레이드만큼 랭킹 점수가 올라요!":
+    "🎯 Clear the 3 weekly mission songs to earn ranking bonus points by grade!",
+  "이번 주 미션곡을 완주하면 곡마다 그레이드에 따라 추가 점수가 붙어요. (D +10 · C +20 · B +40 · A +80 · S +150, 올콤보 +250, 퍼펙트 +400)":
+    "Clearing a mission song earns bonus points by grade. (D +10 · C +20 · B +40 · A +80 · S +150, All Combo +250, Perfect +400)",
+  "3곡 모두 A 이상이면 트리플A +150, 모두 S 이상이면 트리플S +400, 모두 올콤보면 +800이 더 붙어요.":
+    "All 3 at A or above adds Triple A +150, all S or above Triple S +400, and all All Combo +800.",
+  "곡마다 최고 그레이드 하나만 인정되고, 그 주 안에서는 더 좋은 기록으로 갱신할 수 있어요. 추가 점수는 매주 일요일 00:00에 랭킹과 함께 리셋돼요. 오토플레이 기록은 인정되지 않아요.":
+    "Only your best grade per song counts, and you can improve it within the week. Bonus points reset with the ranking every Sunday 00:00. Auto-play runs don't count.",
+  "기본 {base} + 미션 {bonus}": "Base {base} + Mission {bonus}",
+  "기본 {base} + 미션 {bonus} = 최종 {final}": "Base {base} + Mission {bonus} = Final {final}",
+  "🎯 미션 내역: 곡별 {songs} · 뱃지 +{badge} = +{total}점":
+    "🎯 Mission: songs {songs} · badge +{badge} = +{total} pts",
+  "미션 +{n}점": "Mission +{n}",
+  "다음 {grade} +{bonus} · 정확도 {acc}%↑": "Next {grade} +{bonus} · {acc}%+ accuracy",
+  "다음 {grade} +{bonus} · 노미스": "Next {grade} +{bonus} · no misses",
+  "완주하면 +{n}점부터": "Clear for +{n} pts and up",
+  "3곡 모두 완주 — 뱃지 획득! 추가 점수는 랭킹 최종 점수에 합산돼요":
+    "All 3 cleared — badge earned! Bonus points are added to your final ranking score",
+  "추가 점수는 그 주에만 해당해요 · 매주 일요일 00:00에 랭킹과 함께 리셋돼요":
+    "Bonus points apply this week only · they reset with the ranking every Sunday 00:00",
+  "🎯 이번 주 미션곡을 깨면 랭킹 추가 점수!":
+    "🎯 Clear this week's mission songs for ranking bonus points!",
+  "내 미션 +{n}점 · 더 좋은 그레이드로 갱신할 수 있어요":
+    "My mission +{n} pts · improve your grades to earn more",
+  "미션곡을 깨면 추가 점수가 붙어요": "Clear mission songs to earn bonus points",
+  "그레이드 상승! +{delta}점 더 받았어요 · 미션 추가 점수 +{total}점":
+    "Grade up! +{delta} more pts · mission bonus +{total} pts",
+  "미션 추가 점수 +{total}점! 랭킹에 반영됐어요 🎉":
+    "Mission bonus +{total} pts! Added to your ranking 🎉",
+  "뱃지 보너스 +{n}점 포함": "Includes badge bonus +{n} pts",
+  // 🎯 뱃지 옆 칩 + 미션 베네핏 소개 (2026-12-24)
+  "🎯 미션 +{n}": "🎯 Mission +{n}",
+  "미션 추가 점수": "Mission bonus points",
+  "🎯 미션곡을 깨면 랭킹 점수가 올라요":
+    "🎯 Clear mission songs to raise your ranking score",
+  "이번 주 미션곡 3곡을 완주하면 곡마다 그레이드만큼 추가 점수가 붙어요. D +{d} · C +{c} · B +{b} · A +{a} · S +{s}, 올콤보 +{ac}, 퍼펙트 +{pf}점이에요.":
+    "Clear this week's 3 mission songs to earn bonus points by grade: D +{d} · C +{c} · B +{b} · A +{a} · S +{s}, All Combo +{ac}, Perfect +{pf}.",
+  "3곡 모두 A 이상이면 트리플A +{aaa}, 모두 S 이상이면 트리플S +{sss}, 모두 올콤보면 +{ac}점이 더 붙어요. 다 합치면 최대 +{max}점까지 받을 수 있어요.":
+    "All 3 at A or above adds Triple A +{aaa}, all S or above Triple S +{sss}, and all All Combo +{ac}. Together that's up to +{max} pts.",
+  "추가 점수는 랭킹 최종 점수(기본 콤보 + 미션)에 합산되고, 랭킹 이름 옆 뱃지 옆에 🎯 미션 +점수로 표시돼요.":
+    "Bonus points are added to your final ranking score (base combo + mission) and shown as 🎯 Mission +pts next to your badge in the ranking.",
+  "곡마다 최고 그레이드 하나만 인정돼요. 그 주 안에서는 다시 도전해 더 좋은 기록으로 갱신할 수 있고, 오른 만큼만 더 붙어요. 추가 점수는 그 주에만 해당해서 매주 일요일 00:00에 랭킹과 함께 리셋돼요.":
+    "Only your best grade per song counts. Within the week you can retry to improve it and only the increase is added. Bonus points apply this week only and reset with the ranking every Sunday 00:00.",
+  "미션곡 그레이드만큼 랭킹 추가 점수 (최대 +{max}) · 그 주에만 해당, 일요일 00:00 리셋":
+    "Ranking bonus by mission grade (up to +{max}) · this week only, resets Sunday 00:00",
+  "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · 올콤보 +{ac} · 퍼펙트 +{pf} · 뱃지 최대 +{badge}":
+    "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · All Combo +{ac} · Perfect +{pf} · badge up to +{badge}",
+  "3곡 모두 완주 — 뱃지 획득!": "All 3 cleared — badge earned!",
 
   // ── 메뉴·리스트·결과·미션 누락 키 (2026-11-09 EN 누락 보완) ────────────────
   "5키 배열 그대로 7키로": "5K layout → 7K",

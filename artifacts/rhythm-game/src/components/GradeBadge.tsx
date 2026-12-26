@@ -38,6 +38,19 @@ export const BADGE_STYLE: Record<BadgeValue, { label: string; bg: string; color:
   D: { label: "D", bg: "linear-gradient(135deg,#93939E,#5B5B66)", color: "#0e0e14" },
 };
 
+/** 뱃지 그라데이션 대표색 — 뱃지 옆 +점수 텍스트를 같은 색으로 맞출 때 쓴다 */
+export const BADGE_TEXT_COLOR: Record<BadgeValue, string> = {
+  ALLCOMBO: "#FFD79A",
+  SSS: "#B98CFF",
+  AAA: "#7CF7B0",
+  PERFECT: "#FFE9B0",
+  S: "#FF9CC8",
+  A: "#CFA8FF",
+  B: "#9BD8FF",
+  C: "#DCDCE4",
+  D: "#A8A8B3",
+};
+
 /** 후보 중 **가장 높은 뱃지 하나**만 고른다 (없으면 null) */
 export function bestBadge(...cands: (BadgeValue | null | undefined)[]): BadgeValue | null {
   let best: BadgeValue | null = null;

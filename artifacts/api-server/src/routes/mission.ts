@@ -2,10 +2,13 @@ import { Router, type IRouter } from "express";
 import { pickLang, msg } from "../i18n";
 import {
   computeMissionBadge,
+  computeMissionBonus,
   countMissionStars,
   ensureMissionWeek,
   getMissionProgress,
   hashScoreVid,
+  MISSION_BADGE_BONUS,
+  MISSION_GRADE_BONUS,
   missionWeekKey,
   perSongGrade,
   recordMissionProgress,
@@ -42,7 +45,8 @@ function rankLabel(acc: number): string {
 
 function perSongView(songs: MissionSong[], progress: MissionProgressRow[]) {
   const byVideo = new Map(progress.map((p) => [p.videoId, p]));
-  return songs.map((s) => {
+  const bonus = computeMissionBonus(progress, songs);
+  return songs.map((s, i) => {
     const p = byVideo.get(s.videoId);
     return {
       videoId: s.videoId,
@@ -56,6 +60,8 @@ function perSongView(songs: MissionSong[], progress: MissionProgressRow[]) {
       grade: p
         ? perSongGrade({ cleared: !!p.cleared, accuracy: p.accuracy, allCombo: !!p.allCombo })
         : null,
+      /** 🎯 이 곡 최고 그레이드의 추가 점수 (미완주 0) */
+      bonus: bonus.perSongBonus[i] ?? 0,
     };
   });
 }
@@ -79,11 +85,17 @@ function meView(weekKey: string, vid: string, songs: MissionSong[]) {
         },
     ),
   );
+  const bonus = computeMissionBonus(rows, songs);
   return {
     perSong: perSongView(songs, rows),
     stars: countMissionStars(rows),
     badge,
     badgeRank: badge ? order[badge] : 0,
+    /** 🎯 미션 버프 내역 — 최종 랭킹 점수 = 기본 콤보 + bonus (그 주에만 해당) */
+    bonus: bonus.total,
+    songBonus: bonus.songBonus,
+    badgeBonus: bonus.badgeBonus,
+    perSongBonus: bonus.perSongBonus,
   };
 }
 
@@ -97,6 +109,8 @@ router.get("/mission", (req, res) => {
     res.json({
       week: { key: week.weekKey, songs: week.songs },
       me: vid ? meView(weekKey, vid, week.songs) : null,
+      /** 🎯 점수표는 서버 상수가 SSOT — 화면 안내가 어긋나지 않게 함께 내려준다 */
+      bonusTable: { grade: MISSION_GRADE_BONUS, badge: MISSION_BADGE_BONUS },
     });
   } catch {
     res.status(500).json({ error: "DB error" });
@@ -135,12 +149,24 @@ router.post(
       const vid = hashScoreVid(rawVid);
       // ⚠️ 하루 1회 제한을 걸지 않는다 — 미션은 "3곡 모두 완주"가 목표라 하루에 다 끝낼 수 있어야 한다.
       //    (곡별로 최고값만 남기므로 연타 제출로 부풀지 않는다. 분당 요청 제한만 유지)
+      // 🎯 최고 기록 갱신 차액 — 제출 전후 총 버프 차이만 인정된다(같은 곡 반복으로 쌓이지 않음)
+      const before = meView(weekKey, vid, week.songs);
       const counted = recordMissionProgress(weekKey, vid, videoId, {
         accuracy,
         allCombo,
       });
       const me = meView(weekKey, vid, week.songs);
-      res.json({ counted, stars: me.stars, badge: me.badge, perSong: me.perSong });
+      res.json({
+        counted,
+        stars: me.stars,
+        badge: me.badge,
+        perSong: me.perSong,
+        bonus: me.bonus,
+        songBonus: me.songBonus,
+        badgeBonus: me.badgeBonus,
+        perSongBonus: me.perSongBonus,
+        bonusDelta: counted ? Math.max(0, me.bonus - before.bonus) : 0,
+      });
     } catch {
       res.status(500).json({ error: "DB error" });
     }

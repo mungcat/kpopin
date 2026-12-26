@@ -47,6 +47,8 @@ export interface MissionPerSong {
   allCombo: boolean;
   /** 곡별 등급 뱃지 (미완주 = null) */
   grade?: MissionGrade | null;
+  /** 🎯 이 곡 최고 그레이드의 추가 점수 (미완주 0) */
+  bonus?: number;
 }
 
 export interface MissionMe {
@@ -54,11 +56,28 @@ export interface MissionMe {
   stars: number;
   badge: MissionBadge | null;
   badgeRank: number;
+  /** 🎯 미션 버프 내역 — 최종 랭킹 점수 = 기본 콤보 + bonus (그 주에만 해당) */
+  bonus?: number;
+  songBonus?: number;
+  badgeBonus?: number;
+  perSongBonus?: number[];
 }
+
+export interface MissionBonusTable {
+  grade: Record<MissionGrade, number>;
+  badge: Record<MissionBadge, number>;
+}
+
+/** 서버 점수표 폴백 (서버 응답 bonusTable 이 SSOT, 구서버 응답 대비) */
+export const MISSION_BONUS_TABLE: MissionBonusTable = {
+  grade: { D: 10, C: 20, B: 40, A: 80, S: 150, ALLCOMBO: 250, PERFECT: 400 },
+  badge: { AAA: 150, SSS: 400, ALLCOMBO: 800 },
+};
 
 export interface MissionResponse {
   week: { key: string; songs: MissionSong[] };
   me: MissionMe | null;
+  bonusTable?: MissionBonusTable;
 }
 
 export interface MissionSubmitResult {
@@ -66,6 +85,12 @@ export interface MissionSubmitResult {
   stars?: number;
   badge?: MissionBadge | null;
   perSong?: MissionPerSong[];
+  bonus?: number;
+  songBonus?: number;
+  badgeBonus?: number;
+  perSongBonus?: number[];
+  /** 🎯 이번 제출로 오른 차액 (최고 기록 갱신분만) */
+  bonusDelta?: number;
 }
 
 /** 이번 주 미션 3곡 + 내 진행 */
@@ -119,6 +144,52 @@ export function gradeOf(accuracy: number, allCombo: boolean): MissionGrade {
   if (accuracy >= 70) return "B";
   if (accuracy >= 55) return "C";
   return "D";
+}
+
+/** 🎯 그레이드 → 추가 점수 (표시용 — 실제 합산은 서버가 한다) */
+export function gradeBonus(
+  grade: MissionGrade | null | undefined,
+  table: MissionBonusTable = MISSION_BONUS_TABLE,
+): number {
+  return grade ? (table.grade[grade] ?? 0) : 0;
+}
+
+export function badgeBonus(
+  badge: MissionBadge | null | undefined,
+  table: MissionBonusTable = MISSION_BONUS_TABLE,
+): number {
+  return badge ? (table.badge[badge] ?? 0) : 0;
+}
+
+/**
+ * 🎯 다음 그레이드 안내 — 미션 타일용.
+ * 정확도 구간으로 오를 수 있는 다음 등급만 알려준다(올콤보/퍼펙트는 노미스 조건이라 문구로).
+ */
+export function nextGradeHint(
+  per: MissionPerSong | undefined,
+  table: MissionBonusTable = MISSION_BONUS_TABLE,
+): { grade: MissionGrade; bonus: number; needAccuracy: number | null } | null {
+  if (!per?.cleared || !per.grade) {
+    return { grade: "D", bonus: table.grade.D, needAccuracy: null };
+  }
+  const steps: Array<{ grade: MissionGrade; need: number }> = [
+    { grade: "C", need: 55 },
+    { grade: "B", need: 70 },
+    { grade: "A", need: 85 },
+    { grade: "S", need: 95 },
+  ];
+  for (const s of steps) {
+    if (per.accuracy < s.need && gradeBonus(per.grade, table) < table.grade[s.grade]) {
+      return { grade: s.grade, bonus: table.grade[s.grade], needAccuracy: s.need };
+    }
+  }
+  if (per.grade === "S") {
+    return { grade: "ALLCOMBO", bonus: table.grade.ALLCOMBO, needAccuracy: null };
+  }
+  if (per.grade === "ALLCOMBO") {
+    return { grade: "PERFECT", bonus: table.grade.PERFECT, needAccuracy: 100 };
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
