@@ -1783,7 +1783,8 @@ interface EnrichedChart {
 export function pickMissionSongs(weekKey: string, exclude: string[] = []): MissionSong[] {
   const rng = mulberry32(weekSeed(weekKey));
   const rows: EnrichedChart[] = listCharts()
-    .filter((c) => !!c.videoId)
+    // 🎹 7키 시범운영(2026-12-28): 난이도가 있어 주간 미션 강제 후보에서는 제외한다.
+    .filter((c) => !!c.videoId && Number(c.keyMode) !== 7)
     .map((c) => {
       const durationSec = chartDurationSecFromData(c.chartData);
       return { c, durationSec, full: durationSec !== null && durationSec >= FULL_CHART_SEC };

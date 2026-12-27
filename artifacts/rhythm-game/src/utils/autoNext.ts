@@ -345,6 +345,11 @@ export function shuffle<T>(arr: T[]): T[] {
   return out;
 }
 
+/** 🎹 7키 시범운영: 자동 추천(홈 랜덤·결과 UP NEXT)에서는 제외한다. 직접 고른 목록/최신/인기는 별도다. */
+export function isAutoRecommendable(chart: Pick<CommunityChartMeta, "keyMode">): boolean {
+  return Number(chart.keyMode) !== 7;
+}
+
 /**
  * 다음 곡 후보 풀을 만든다.
  * - currentId: 방금 끝난 곡(당연히 제외)
@@ -357,11 +362,12 @@ export function buildNextPool(
   currentId: string | null | undefined,
   opts: { historySize?: number; exclude?: Iterable<string> } = {},
 ): CommunityChartMeta[] {
-  if (charts.length === 0) return [];
+  const eligible = charts.filter(isAutoRecommendable);
+  if (eligible.length === 0) return [];
   const history = new Set(getRecentPlayedIds(opts.historySize ?? 5));
   const bad = new Set(getBadChartIds());
   const avoid = new Set(opts.exclude ?? []);
-  const notCurrent = charts.filter((c) => c.id !== currentId);
+  const notCurrent = eligible.filter((c) => c.id !== currentId);
 
   const strict = notCurrent.filter(
     (c) => !history.has(c.id) && !bad.has(c.id) && !avoid.has(c.id),
@@ -376,7 +382,7 @@ export function buildNextPool(
   const looser = notCurrent.filter((c) => !avoid.has(c.id));
   if (looser.length > 0) return looser;
 
-  return notCurrent.length > 0 ? notCurrent : charts;
+  return notCurrent.length > 0 ? notCurrent : eligible;
 }
 
 
@@ -403,8 +409,9 @@ export const FEATURED_ROTATION_COUNT = 5;
 
 export function getFeaturedPool(charts: CommunityChartMeta[]): CommunityChartMeta[] {
   const fixedIds = new Set(FEATURED_FIXED_IDS);
-  const fixed = charts.filter((c) => fixedIds.has(c.id));
-  const rotation = charts
+  const eligible = charts.filter(isAutoRecommendable);
+  const fixed = eligible.filter((c) => fixedIds.has(c.id));
+  const rotation = eligible
     .filter((c) => !fixedIds.has(c.id) && (c.durationSec ?? 0) >= FEATURED_LONGFORM_SEC)
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .slice(0, FEATURED_ROTATION_COUNT);

@@ -1153,6 +1153,27 @@ export default function TimelineEditor({ playerRef }: TimelineEditorProps) {
         >
           ▼
         </button>
+        {/* 🎹 양옆 화살표 = 선택 노트 레인 이동 (2026-12-28, 5K/7K 공통) */}
+        <button
+          onClick={() => nudgeSelection(0, -1)}
+          disabled={selCount === 0 && !useGameStore.getState().selBars}
+          data-testid="btn-lane-left"
+          className="px-2.5 py-1 rounded border border-cyan-400/35 bg-cyan-500/12 text-cyan-100 font-bold disabled:opacity-30 active:bg-cyan-500/30"
+          title={t("선택 노트를 왼쪽 레인으로")}
+          aria-label={t("선택 노트를 왼쪽 레인으로")}
+        >
+          ◀
+        </button>
+        <button
+          onClick={() => nudgeSelection(0, 1)}
+          disabled={selCount === 0 && !useGameStore.getState().selBars}
+          data-testid="btn-lane-right"
+          className="px-2.5 py-1 rounded border border-cyan-400/35 bg-cyan-500/12 text-cyan-100 font-bold disabled:opacity-30 active:bg-cyan-500/30"
+          title={t("선택 노트를 오른쪽 레인으로")}
+          aria-label={t("선택 노트를 오른쪽 레인으로")}
+        >
+          ▶
+        </button>
 
         {/* 🎹 선택 상태에서 롱노트 길이 증감 (모바일에선 우클릭 메뉴가 없어 툴바로 노출) */}
         <div className="flex rounded-md overflow-hidden border border-white/12">

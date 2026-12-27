@@ -6,7 +6,7 @@ import EditorPage from "./pages/EditorPage";
 import ResultPage from "./pages/ResultPage";
 import { parseShareParam, fetchChartFromUrl, type ParsedShareChart } from "./utils/chartLibrary";
 import { chartToJson, parseChartData } from "./utils/chart";
-import { saveChartJson, loadChartJson, saveEditSource, markEditResumed } from "./utils/storage";
+import { saveChartJson, loadChartJson, saveEditSource, markEditResumed, editDraftKey, editStateId } from "./utils/storage";
 import { setReturnTab } from "./utils/returnTab";
 import * as playOriginStore from "./utils/playOrigin";
 import { t } from "./i18n";
@@ -154,8 +154,9 @@ export default function App() {
     setTransplantRange(parsed.transplantRange ?? null);   // ♻️ 이식 구간(없으면 null)
     if (parsed.keyMode) setKeyMode(parsed.keyMode);
     if (edit && parsed.videoId) {
-      // 에디터가 `${videoId}_draft` 를 읽어 노트·BPM·오프셋을 채운다
-      const draftKey = `${parsed.videoId}_draft`;
+      // 에디터가 키모드별 초안을 읽어 노트·BPM·오프셋을 채운다 (같은 영상의 5K/7K 분리)
+      const draftKey = editDraftKey(parsed.videoId, parsed.keyMode);
+      const stateId = editStateId(parsed.videoId, parsed.keyMode);
       const incoming = chartToJson(parsed.notes, parsed.startOffset, parsed.bpm, parsed.keyMode);
       // 🔒 편집본 보존(2026-10-25 사용자 제보 "뒤로 갔다가 링크 다시 열면 편집한 게 날아간다"):
       //   같은 곡의 편집본이 이미 있으면 원본으로 **덮어쓰지 않는다** → 이어서 편집 가능.
@@ -164,9 +165,9 @@ export default function App() {
       try {
         const existing = loadChartJson(draftKey);
         const existingParsed = existing ? parseChartData(existing) : null;
-        const keepExisting = !!existingParsed && existingParsed.notes.length > 0 && existing !== incoming;
-        saveEditSource(parsed.videoId, incoming);
-        if (keepExisting) markEditResumed(parsed.videoId);
+        const keepExisting = !!existingParsed && existingParsed.keyMode === parsed.keyMode && existingParsed.notes.length > 0 && existing !== incoming;
+        saveEditSource(stateId, incoming);
+        if (keepExisting) markEditResumed(stateId);
         else saveChartJson(draftKey, incoming);
       } catch (e) {
         console.warn("[kpopin:edit] 편집본 보존 실패 → 원본으로 진행", e);

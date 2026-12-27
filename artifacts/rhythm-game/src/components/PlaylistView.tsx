@@ -457,7 +457,13 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
                   </span>
                 )}
                 {chart.durationSec != null && <span className="text-white/35">{fmtDur(chart.durationSec)}</span>}
-                <span className="text-white/35">{chart.keyMode ?? 5}K</span>
+                <span
+                  data-testid="keymode-badge"
+                  className={(chart.keyMode ?? 5) === 7 ? "px-1.5 py-px rounded-md font-black" : "text-white/35"}
+                  style={(chart.keyMode ?? 5) === 7 ? { background: "rgba(34,211,238,0.20)", color: "#a5f3fc" } : undefined}
+                >
+                  {chart.keyMode ?? 5}K
+                </span>
                 {/* 🏁 FULL 뱃지는 여기 넣지 않는다 — 바로 왼쪽의 `롱폼/숏폼` 칩과 **같은 기준(≥95초)** 이라 중복.
                     (2026-11-09 종호님: "long ver 하고 full 은 같은 의미 아니야?") */}
                 {chart.noteCount ? <span className="text-white/25">{t("{n}노트", { n: chart.noteCount })}</span> : null}

@@ -189,6 +189,11 @@ export const EN_MODS: Record<string, string> = {
   "7키 채보": "7K chart",
   "7키 채보 추가": "Add 7K chart",
   "7키 채보 추가됨": "7K chart added",
+  "7키본 있음": "7K version exists",
+  "이미 7키본이 있어요": "A 7K version already exists",
+  "배포전으로": "to pre-release",
+  "5키 노트를 1·2·4·6·7 레인으로 옮겨 7키본을 배포전에 만들까요?":
+    "Move the 5K notes to lanes 1·2·4·6·7 and create a 7K version in pre-release?",
   "게이트 미달": "Below threshold",
   "곡명·아티스트 검색": "Search title or artist",
   "기존 채보 이식": "Reused chart",

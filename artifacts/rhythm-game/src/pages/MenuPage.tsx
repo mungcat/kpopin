@@ -52,6 +52,7 @@ import {
 } from "../utils/chartLibrary";
 import {
   getFeaturedPool,
+  isAutoRecommendable,
   loadCommunityChartBody,
   primeCommunityChartsCache,
   resetSessionStats,
@@ -728,11 +729,13 @@ export default function MenuPage() {
   // 랜덤 추천은 최상단 히어로 카드다 — 아래 섹션(top/최신)과 겹치지 않게 고르되,
   // 후보가 부족하면(채보 3개 이하) 중복을 감수하고 하나는 반드시 띄운다.
   const randomPick = (() => {
-    if (allCommunityCharts.length === 0) return null;
+    // 🎹 7키 시범운영: 홈 랜덤 카드에는 7키를 노출하지 않는다(최신/인기 카드는 그대로 노출).
+    const eligible = allCommunityCharts.filter(isAutoRecommendable);
+    if (eligible.length === 0) return null;
     // ⭐ 피쳐 풀 — 고정 10곡 + 최근 발행 롱폼 5곡 로테이션 (utils/autoNext getFeaturedPool).
     //    겉보기엔 똑같은 랜덤 추천이지만 65% 확률로 이 중에서 나온다 (2026-12-18 종호님).
     //    나머지 35%는 기존 완전 랜덤.
-    const featured = getFeaturedPool(allCommunityCharts);
+    const featured = getFeaturedPool(eligible);
     if (featured.length > 0 && randomSeed < 0.65) {
       return featured[Math.floor((randomSeed / 0.65) * featured.length) % featured.length];
     }
@@ -740,8 +743,8 @@ export default function MenuPage() {
       ...communityTopCharts.map((c) => c.id),
       ...latestCharts.map((c) => c.id),
     ]);
-    const fresh = allCommunityCharts.filter((c) => !shownIds.has(c.id));
-    const pool = fresh.length > 0 ? fresh : allCommunityCharts;
+    const fresh = eligible.filter((c) => !shownIds.has(c.id));
+    const pool = fresh.length > 0 ? fresh : eligible;
     return pool[Math.floor(randomSeed * pool.length) % pool.length];
   })();
 
@@ -820,8 +823,9 @@ export default function MenuPage() {
   }, [allCommunityCharts, libraryEntries, favorites, randomPickVideoId]);
 
   /** 즐겨찾기 항목의 제목·아티스트를 서버 목록에서 채운다(설정 모달에서 URL만으로 추가한 항목 대비) */
-  const favoriteMeta = (videoId: string | null) =>
-    videoId ? allCommunityCharts.find((c) => c.videoId === videoId) ?? null : null;
+  const favoriteMeta = (videoId: string | null, chartId?: string | null) =>
+    (chartId ? allCommunityCharts.find((c) => c.id === chartId) : undefined) ??
+    (videoId ? allCommunityCharts.find((c) => c.videoId === videoId) ?? null : null);
 
   const renderCommunityCard = (
     chart: CommunityChart,
@@ -871,8 +875,13 @@ export default function MenuPage() {
           <p className="text-white/40 text-[10px] truncate">{chart.artist}</p>
           <div className="flex flex-nowrap items-center gap-1.5 mt-1 overflow-hidden whitespace-nowrap">
             <span
-              className="shrink-0 text-[9px] font-bold px-1 py-0.5 rounded"
-              style={{ background: "rgba(255,95,162,0.15)", color: "#ff5fa2" }}
+              data-testid="keymode-badge"
+              className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded"
+              style={
+                chart.keyMode === 7
+                  ? { background: "rgba(34,211,238,0.22)", color: "#a5f3fc", border: "1px solid rgba(34,211,238,0.45)" }
+                  : { background: "rgba(255,95,162,0.15)", color: "#ff5fa2" }
+              }
             >
               {chart.keyMode}K
             </span>
@@ -1214,7 +1223,7 @@ export default function MenuPage() {
                   const vid = f.videoId ?? extractVideoId(f.url);
                   if (!vid) return null;
                   const hs = highScores[vid] ?? 0;
-                  const meta = favoriteMeta(vid);
+                  const meta = favoriteMeta(vid, f.chartId);
                   const label = meta?.title || f.title || vid;
                   return (
                     <button
@@ -1241,6 +1250,15 @@ export default function MenuPage() {
                           </p>
                         )}
                       </div>
+                      {meta?.keyMode === 7 && (
+                        <span
+                          data-testid="keymode-badge"
+                          className="absolute top-1.5 left-1.5 rounded px-1 py-px text-[8px] font-black"
+                          style={{ background: "rgba(8,145,178,0.88)", color: "#ecfeff" }}
+                        >
+                          7K
+                        </span>
+                      )}
                       <Star className="absolute top-1.5 right-1.5 w-2.5 h-2.5 text-yellow-400 opacity-70" />
                     </button>
                   );

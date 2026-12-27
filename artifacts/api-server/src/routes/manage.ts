@@ -21,8 +21,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { listCharts, updateChartData } from "@workspace/db";
+import { getChart, listCharts, updateChartData } from "@workspace/db";
 import { rateLimit } from "../middlewares/rateLimit";
+import { requireAnyCode } from "../middlewares/betaGate";
 import { envFlag } from "../env";
 
 const router: IRouter = Router();
@@ -65,6 +66,8 @@ type Item = {
   history?: { at: string; action: string; detail?: string }[];
   /** 🔀 7키 마이그레이션 파생 항목 전용 — 원본(5키) 스토어 키. vid 는 `<원본>__7k` (2026-11-07) */
   src_vid?: string;
+  /** 운영중 5키에서 만든 7키본이면 원본 DB 채보 id (같은 영상의 다른 5키본과 구분) */
+  src_chart_id?: string;
   from?: string;
 };
 
@@ -330,6 +333,24 @@ router.get("/manage/list", (req, res) => {
     /* 리포트 없으면 표시 생략 */
   }
 
+  // 🎹 7키 시범운영: 원본 5키 카드가 "이미 7키본 있음"을 알아야 중복 생성을 막을 수 있다.
+  // 배포전/운영중 어느 쪽에 있든 활성 7키본이 있으면 has_7k=true (삭제된 것만 제외).
+  const sevenSrcs = new Set<string>();
+  for (const [vid, it] of Object.entries(store.items)) {
+    if (Number(it.km ?? 5) !== 7) continue;
+    if (it.status === "deleted" || it.status === "removed") continue;
+    sevenSrcs.add(String(it.src_vid ?? vid.replace(/__7k$/, "")));
+  }
+  for (const key of pubKey) {
+    if (key.endsWith("#7")) sevenSrcs.add(key.slice(0, -2));
+  }
+  const liveChartIds = new Map<string, string>();
+  try {
+    for (const c of listCharts()) {
+      if (c.videoId) liveChartIds.set(`${c.videoId}#${Number(c.keyMode) || 5}`, c.id);
+    }
+  } catch { /* DB 조회 실패해도 목록은 뜬다 */ }
+
   const rows: any[] = [];
   const seen = new Set<string>();
   let changed = false;
@@ -359,7 +380,10 @@ router.get("/manage/list", (req, res) => {
     const disk = chartStats(vid);
     rows.push({
       vid,
+      chart_id: liveChartIds.get(skey),
       src_vid: it.src_vid,
+      src_chart_id: it.src_chart_id,
+      has_7k: km === 5 && sevenSrcs.has(srcVid),
       from: it.from,
       title: it.title ?? disk.title,
       artist: it.artist ?? disk.artist,
@@ -393,6 +417,8 @@ router.get("/manage/list", (req, res) => {
       const diskLive = chartStats(vid);
       rows.push({
         vid,
+        chart_id: c.id,
+        has_7k: km === 5 && sevenSrcs.has(vid),
         title: c.title,
         artist: c.artist,
         status: "live",
@@ -688,84 +714,154 @@ router.post("/manage/syncfix", async (req, res) => {
 });
 
 /**
- * 🔀 5키 채보 → 7키 배열 마이그레이션 (2026-11-07 종호님 요청)
+ * 🔀 5키 채보 → 7키 시범운영본 생성 (2026-12-28 종호님 요청)
  *
- * "메이킹 탭에 7키 채보 추가 버튼을 넣고, 누르면 7키 배열로 마이그레이션. 자동 생성은 하지 말고 당분간 5키."
- *
- * · **AI 재생성이 아니라 결정적 변환**: 같은 영상·같은 노트 타임라인을 그대로 두고 `key` 만 7키 레인으로 재배치.
- *   → 즉시 끝나고(수십 ms), 과금·품질 변동이 없고, 원본과 노트가 1:1 로 대응한다.
- * · 매핑 = **중앙 정렬(`key + 1`)**: 5키 1..5 → 7키 2..6. 양 끝 레인만 비므로 손 위치·이동거리가 원본과 동일
- *   (5키 좌표 스팬 0.80 → 7키 0.571 로 오히려 좁아져 판정은 더 관대하다). 전체 7레인을 쓰는 '확장' 매핑으로
- *   바꾸려면 아래 `KM7_KEY` 만 고치면 된다(스프레드: 1→1, 2→2, 3→4, 4→6, 5→7).
- * · 결과물은 **발행전(unreleased)** 상태의 **별도 항목**(`<vid>__7k`)으로 등록 → 종호님이 컨펌하고 발행한다.
- *   (그래서 목록/발행 판정 키에 키모드가 포함돼야 한다 — `publishedKeys()` 참고)
+ * · 운영중(릴리즈) 5키든 배포전 5키든, 결과는 항상 **배포전(unreleased)** 별도 항목
+ *   (`<videoId>__7k`)으로만 만든다. 바로 공개하지 않는다.
+ * · AI 재생성이 아니라 같은 노트 타임라인의 결정적 변환이다.
+ * · 기본 대칭 구조를 유지하는 매핑: **1→1, 2→2, 3→4, 4→6, 5→7**.
+ *   가운데 3번만 7키 중앙(4)에 두고 양쪽 빈 레인(3·5)은 이후 편집으로 채운다.
+ * · 이미 활성 7키본(배포전 또는 운영중)이 있으면 덮어쓰지 않는다. 편집 중인 7키본 보호가 우선이다.
+ * · 아무나 만들지 못하게 초대코드(정식/제출) 등급을 요구한다. 제출 등급도 결과는 배포전까지만 간다.
  */
-const KM7_KEY = (k: number) => Math.min(7, Math.max(1, Number(k) + 1));
+const KM7_MAP: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 6, 5: 7 };
 
-router.post("/manage/keymode7", (req, res) => {
+router.post("/manage/keymode7", requireAnyCode(), (req, res) => {
   if (!auth(req)) return deny(res);
   const store = readStore();
-  const src = String(req.body?.vid ?? "");
+  const requestedVid = String(req.body?.vid ?? "").trim();
+  const requestedChartId = String(req.body?.chart_id ?? req.body?.chartId ?? "").trim();
+  if (!requestedVid && !requestedChartId) {
+    return res.status(400).json({ ok: false, error: "vid_required" });
+  }
+  if (requestedVid.endsWith("__7k")) {
+    return res.status(400).json({ ok: false, error: "not_5k", km: 7 });
+  }
+
+  // 운영중 카드는 chart_id로 정확한 DB 본문을 집는다. 같은 영상의 다른 5키본을 잘못 복사하면 안 된다.
+  const live = requestedChartId ? getChart(requestedChartId) : null;
+  if (requestedChartId && !live) {
+    return res.status(404).json({ ok: false, error: "chart_not_found" });
+  }
+  const src = String(live?.videoId ?? requestedVid).trim();
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(src)) {
+    return res.status(400).json({ ok: false, error: "bad_vid" });
+  }
+  if (live && requestedVid && requestedVid !== src) {
+    return res.status(400).json({ ok: false, error: "vid_mismatch" });
+  }
+
   const it = store.items[src];
-  if (!it) return res.status(404).json({ ok: false, error: "not_found" });
-  const srcKm = Number(it.km ?? 5) || 5;
+  const srcKm = Number(live?.keyMode ?? it?.km ?? 5) || 5;
   if (srcKm !== 5) return res.status(400).json({ ok: false, error: "not_5k", km: srcKm });
+  if (!live && !it) return res.status(404).json({ ok: false, error: "not_found" });
+  if (!live && (it?.status === "deleted" || it?.status === "removed")) {
+    return res.status(400).json({ ok: false, error: "source_deleted" });
+  }
 
   const key = `${src}__7k`;
-  let body: any;
-  try {
-    body = JSON.parse(fs.readFileSync(path.join(PUB_DIR, `${src}.json`), "utf8"));
-  } catch {
-    return res.status(404).json({ ok: false, error: "body_missing", file: `${src}.json` });
+  const prev = store.items[key];
+  const published7 = publishedKeys().has(`${src}#7`);
+  const orphanFile = !prev && fs.existsSync(path.join(PUB_DIR, `${key}.json`));
+  if (published7 || orphanFile || (prev && prev.status !== "deleted" && prev.status !== "removed")) {
+    return res.status(409).json({
+      ok: false,
+      error: "already_exists",
+      vid: key,
+      src_vid: src,
+      status: published7 ? "live" : "pre",
+    });
   }
+
+  let body: any = null;
+  if (live?.chartData) {
+    try { body = JSON.parse(live.chartData); } catch { body = null; }
+  }
+  if (!body) {
+    try {
+      body = JSON.parse(fs.readFileSync(path.join(PUB_DIR, `${src}.json`), "utf8"));
+    } catch {
+      return res.status(404).json({ ok: false, error: "body_missing", file: `${src}.json` });
+    }
+  }
+  const bodyKm = Number(body?.km ?? body?.keyMode ?? srcKm) || srcKm;
+  if (bodyKm !== 5) return res.status(400).json({ ok: false, error: "not_5k", km: bodyKm });
+
   const srcNotes: any[] = Array.isArray(body?.notes) ? body.notes : [];
   if (!srcNotes.length) return res.status(400).json({ ok: false, error: "no_notes" });
+  const badKeys = [...new Set(srcNotes.map((n) => Number(n?.key)).filter((k) => !(k in KM7_MAP)))];
+  if (badKeys.length) {
+    return res.status(400).json({ ok: false, error: "not_5k_notes", keys: badKeys.slice(0, 10) });
+  }
 
-  const notes = srcNotes.map((n) => ({ ...n, key: KM7_KEY(n?.key) }));
+  const notes = srcNotes.map((n) => ({ ...n, key: KM7_MAP[Number(n.key)] }));
+  const baseTitle = String(live?.title ?? it?.title ?? body?.title ?? src).replace(/\s*·\s*7K\s*$/, "");
+  const title = `${baseTitle} · 7K`;
+  const artist = live?.artist ?? it?.artist ?? body?.artist;
+  const bpm = live?.bpm ?? it?.bpm ?? body?.bpm;
+  const dur = it?.dur ?? Math.max(...notes.map((n) => (Number(n.time) || 0) + (Number(n.duration) || 0)));
   const out: any = {
     ...body,
+    vid: src,
+    videoId: src,
+    title,
+    artist,
+    bpm,
     km: 7,
+    keyMode: 7,
     notes,
     migrated: {
       from: src,
+      src_chart_id: live?.id,
       km_from: 5,
       km_to: 7,
-      map: "center(+1)",
+      map: "1,2,4,6,7",
       at: new Date().toISOString(),
     },
   };
   delete out.transplant; // 이식 메타는 5키 기준이라 7키본에선 의미가 없다
   try {
-    fs.writeFileSync(path.join(PUB_DIR, `${key}.json`), JSON.stringify(out), "utf8");
+    fs.mkdirSync(PUB_DIR, { recursive: true });
+    const target = path.join(PUB_DIR, `${key}.json`);
+    const tmp = `${target}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(out), "utf8");
+    fs.renameSync(tmp, target);
   } catch (e) {
     return res.status(500).json({ ok: false, error: "write_failed", detail: String(e) });
   }
 
   const now = new Date().toISOString();
-  const prev = store.items[key] ?? {};
-  const baseTitle = String(it.title ?? body?.title ?? src).replace(/\s*·\s*7K\s*$/, "");
   store.items[key] = {
-    ...prev,
     vid: key,
     src_vid: src,
-    from: "5k-migrate",
-    title: `${baseTitle} · 7K`,
-    artist: it.artist ?? body?.artist,
-    bpm: it.bpm ?? body?.bpm,
+    src_chart_id: live?.id,
+    from: live ? "live-5k-migrate" : "5k-migrate",
+    title,
+    artist,
+    bpm,
     notes: notes.length,
-    dur: it.dur,
+    dur,
     km: 7,
     status: "unreleased",
-    added_at: prev.added_at ?? now,
-    warn: prev.warn ?? [],
-    regen_count: prev.regen_count ?? 0,
+    added_at: now,
+    warn: [],
+    regen_count: 0,
     history: [
-      ...(prev.history ?? []),
-      { at: now, action: "keymode7", detail: `5K → 7K 중앙정렬 변환 (${notes.length}노트)` },
-    ].slice(-20),
+      { at: now, action: "keymode7", detail: `5K → 7K 1·2·4·6·7 변환 (${notes.length}노트) · 배포전 생성` },
+    ],
   };
   writeStore(store);
-  res.json({ ok: true, vid: key, src_vid: src, km: 7, notes: notes.length, title: store.items[key].title });
+  res.json({
+    ok: true,
+    vid: key,
+    src_vid: src,
+    src_chart_id: live?.id,
+    km: 7,
+    notes: notes.length,
+    title,
+    status: "pre",
+    map: [1, 2, 4, 6, 7],
+  });
 });
 
 /** 삭제(리스트에서 제거) — 파일은 _trash 로 이동 */

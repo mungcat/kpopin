@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link2, RefreshCw, Search, Trash2, Wand2, ExternalLink, Pencil, Music } from "lucide-react";
 import { useT } from "../i18n";
 import { setReturnTab } from "../utils/returnTab";
-import { useCanEdit } from "../utils/api";
+import { apiFetch, useCanEdit } from "../utils/api";
 import { focusVars, thumbImgClass, useVerticalThumb, ytThumbUrl } from "../utils/thumbFit";
 
 /**
@@ -52,8 +52,13 @@ type Row = {
   play: string;
   edit: string;
   in_store?: boolean;
+  /** 운영중 DB 채보 id — 7키 생성 시 정확한 원본 본문을 집는 데 쓴다 */
+  chart_id?: string;
+  /** 같은 영상의 활성 7키본이 이미 있는지 (중복 생성 방지) */
+  has_7k?: boolean;
   /** 🔀 7키 마이그레이션 파생 항목이면 원본(5키) vid (2026-11-07) */
   src_vid?: string;
+  src_chart_id?: string;
   from?: string;
 };
 
@@ -288,25 +293,41 @@ export function ManageListView() {
   };
 
   /**
-   * 🔀 5K → 7K 배열 마이그레이션 (2026-11-07 종호님 요청)
-   *  AI 재생성이 아니라 **결정적 변환**이라 즉시 끝난다(중앙 정렬: 5키 1..5 → 7키 2..6).
-   *  결과는 '배포전' 별도 항목으로 등록된다 → 컨펌 후 발행.
+   * 🔀 7키 시범운영 (2026-12-28 종호님)
+   * 운영중/배포전 5키를 1·2·4·6·7 레인으로 옮긴 별도 7키본을 **배포전**에 만든다.
+   * 바로 공개하지 않고, 이미 7키본이 있으면 서버가 덮어쓰지 않는다.
    */
-  const keymode7 = async (vid: string) => {
+  const keymode7 = async (row: Row) => {
+    if (row.has_7k) {
+      setMsg(t("이미 7키본이 있어요"));
+      setQ("");
+      setStatus("pre");
+      return;
+    }
+    if (!confirm(t("5키 노트를 1·2·4·6·7 레인으로 옮겨 7키본을 배포전에 만들까요?"))) return;
     setMsg(t("7키 배열로 변환 중…"));
     try {
-      const r = await fetch("/api/manage/keymode7", {
+      const r = await apiFetch("/manage/keymode7", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vid }),
+        body: JSON.stringify({ vid: row.vid, chart_id: row.chart_id }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!d.ok) {
+        if (d.error === "already_exists") {
+          setMsg(t("이미 7키본이 있어요"));
+          setQ("");
+          setStatus(d.status === "live" ? "live" : "pre");
+          if (status === (d.status === "live" ? "live" : "pre") && !q) fetchPage(0, true);
+          return;
+        }
         setMsg(`${t("7키 변환 실패")}: ${d.error ?? r.status}`);
         return;
       }
       setMsg(`${t("7키 채보 추가됨")} ✅ (${d.notes} ${t("노트")} · ${t("배포전")})`);
-      fetchPage(0, true);
+      setQ("");
+      setStatus("pre");
+      if (status === "pre" && !q) fetchPage(0, true);
     } catch {
       setMsg(t("7키 변환 실패"));
     }
@@ -427,6 +448,15 @@ export function ManageListView() {
                     >
                       {t(st.label)}
                     </span>
+                    {(r.km ?? 5) === 7 && (
+                      <span
+                        data-testid="manage-7k-top-badge"
+                        className="inline-block rounded-lg px-2 py-0.5 mb-1 ml-1 text-[9.5px] font-black"
+                        style={{ background: "rgba(34,211,238,0.20)", color: "#a5f3fc", border: "1px solid rgba(34,211,238,0.45)" }}
+                      >
+                        7K
+                      </span>
+                    )}
                     <p className="text-white text-[12px] font-bold leading-snug break-words">
                       {clean(r.title) || r.vid}
                     </p>
@@ -580,6 +610,22 @@ export function ManageListView() {
                   )}
                 </div>
 
+                {canEdit && (r.km ?? 5) === 5 && (r.status === "pre" || r.status === "live") && (
+                  <button
+                    onClick={() => keymode7(r)}
+                    disabled={!!r.has_7k}
+                    data-testid="btn-keymode7"
+                    className="w-full mt-1.5 rounded-xl py-2.5 text-[11px] font-black active:scale-[0.99] disabled:opacity-45"
+                    style={{
+                      background: r.has_7k ? "rgba(255,255,255,0.05)" : "rgba(34,211,238,0.18)",
+                      border: `1px solid ${r.has_7k ? "rgba(255,255,255,0.12)" : "rgba(34,211,238,0.50)"}`,
+                      color: r.has_7k ? "rgba(255,255,255,0.45)" : "#a5f3fc",
+                    }}
+                  >
+                    {r.has_7k ? t("7키본 있음") : `🎹 ${t("7키 채보 추가")} · ${t("배포전으로")}`}
+                  </button>
+                )}
+
                 {/* 보조 동작 — 편집 계열(다시 만들기 모드 + 발행 처리) */}
                 {canEdit && (
                 <div className="grid grid-cols-4 gap-1.5 mt-1.5">
@@ -602,8 +648,7 @@ export function ManageListView() {
                 </div>
                 )}
 
-                {/* 🚫 '7키 채보 추가' 버튼 제거 (2026-12-11 종호님 — "7키버튼 일단 없애고").
-                    5키 채보를 7키로 늘리는 변환은 에디터 토글과 함께 봉인한다. 기존 7키 변환본 표시는 유지. */}
+                {/* 🎹 7키 시범운영본 표시 — 원본 영상과 연결해 둔다. */}
                 {!!r.src_vid && (
                   <p className="mt-1.5 text-center text-[9.5px] text-cyan-200/80" data-testid="manage-7k-badge">
                     {t("7키 변환본")}

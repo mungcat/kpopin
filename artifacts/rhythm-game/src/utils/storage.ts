@@ -52,6 +52,17 @@ export function loadChartJson(songId: string): string | null {
   }
 }
 
+/**
+ * 🎹 같은 영상의 5K/7K 편집 초안은 분리한다 (2026-12-28 7키 시범운영).
+ * 5K는 기존 키를 그대로 써서 이전 초안을 잃지 않고, 7K만 새 키를 쓴다.
+ */
+export function editDraftKey(videoId: string, keyMode: 5 | 7): string {
+  return keyMode === 7 ? `${videoId}_7k_draft` : `${videoId}_draft`;
+}
+export function editStateId(videoId: string, keyMode: 5 | 7): string {
+  return keyMode === 7 ? `${videoId}_7k` : videoId;
+}
+
 export function deleteChart(songId: string): void {
   remove(`chart_${songId}`);
 }

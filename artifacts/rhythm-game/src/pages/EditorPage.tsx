@@ -44,7 +44,7 @@ import {
   type TapRecord,
 } from "../utils/chart";
 import { segBarTime, segBarIndexAt } from "../utils/noteEdit";
-import { saveChartJson, loadChartJson, loadEditSource, isEditResumed, clearEditResumed, dismissEditResumed, isEditResumedDismissed, clearEditResumedDismissed } from "../utils/storage";
+import { saveChartJson, loadChartJson, loadEditSource, isEditResumed, clearEditResumed, dismissEditResumed, isEditResumedDismissed, clearEditResumedDismissed, editDraftKey, editStateId } from "../utils/storage";
 import { resetSessionStats } from "../utils/autoNext";
 // 🎵 마디 구간 복사/대체 (2026-11-08 종호님: "마디 복사/선택")
 import { barIndexAt, barTime, extractRange, replaceRange } from "../utils/noteEdit";
@@ -186,13 +186,15 @@ export default function EditorPage() {
       return;
     }
     // 🚫 '지금 작업 유지'로 닫은 곡은 배너를 다시 띄우지 않는다 (2026-11-08 종호님 제보)
-    setResumedDraft(isEditResumed(videoId) && !isEditResumedDismissed(videoId));
-  }, [videoId, editorMode]);
+    const stateId = editStateId(videoId, keyMode);
+    setResumedDraft(isEditResumed(stateId) && !isEditResumedDismissed(stateId));
+  }, [videoId, editorMode, keyMode]);
 
   /** '원본으로 초기화' — 링크로 받은 원본 채보로 되돌린다(편집본 버리고) */
   const resetToSource = useCallback(() => {
     if (!videoId) return;
-    const src = loadEditSource(videoId);
+    const stateId = editStateId(videoId, keyMode);
+    const src = loadEditSource(stateId);
     if (!src) {
       setResumedDraft(false);
       return;
@@ -202,12 +204,13 @@ export default function EditorPage() {
       useGameStore.setState({ recordedNotes: parsed.notes });
       if (parsed.bpm > 0) setBpm(parsed.bpm);
       setStartOffset(parsed.startOffset);
-      saveChartJson(`${videoId}_draft`, src);
+      setKeyMode(parsed.keyMode);
+      saveChartJson(editDraftKey(videoId, parsed.keyMode), src);
     }
-    clearEditResumed(videoId);
-    clearEditResumedDismissed(videoId);   // 원본으로 되돌렸으니 안내가 다시 뜰 여지를 남긴다
+    clearEditResumed(stateId);
+    clearEditResumedDismissed(stateId);   // 원본으로 되돌렸으니 안내가 다시 뜰 여지를 남긴다
     setResumedDraft(false);
-  }, [videoId, setBpm, setStartOffset]);
+  }, [videoId, keyMode, setBpm, setStartOffset, setKeyMode]);
 
   /**
    * 🚫 편집 중 뒤로가기 차단 (2026-10-25 사용자 요청:
@@ -522,10 +525,10 @@ export default function EditorPage() {
 
   useEffect(() => {
     if (!videoId) return;
-    const draft = loadChartJson(`${videoId}_draft`);
+    const draft = loadChartJson(editDraftKey(videoId, keyMode));
     if (draft) {
       const parsed = parseChartData(draft);
-      if (parsed.notes.length > 0) {
+      if (parsed.notes.length > 0 && parsed.keyMode === keyMode) {
         useGameStore.setState({ recordedNotes: parsed.notes });
         if (parsed.bpm && parsed.bpm !== 120) setBpm(parsed.bpm);
         if (parsed.startOffset) setStartOffset(parsed.startOffset);
@@ -536,9 +539,9 @@ export default function EditorPage() {
 
   useEffect(() => {
     if (recordedNotes.length > 0 && videoId) {
-      saveChartJson(`${videoId}_draft`, chartToJson(recordedNotes, startOffset, bpm, undefined, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange));
+      saveChartJson(editDraftKey(videoId, keyMode), chartToJson(recordedNotes, startOffset, bpm, keyMode, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange));
     }
-  }, [recordedNotes, videoId, startOffset, bpm]);
+  }, [recordedNotes, videoId, startOffset, bpm, keyMode, gridSegments]);
 
   const onReady = useCallback((event: YouTubeEvent) => {
     playerRef.current = event.target;
@@ -1035,7 +1038,7 @@ export default function EditorPage() {
   }, []);
 
   const handleExport = useCallback(() => {
-    const json = chartToJson(recordedNotes, startOffset, bpm, undefined, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange);
+    const json = chartToJson(recordedNotes, startOffset, bpm, keyMode, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange);
     const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1045,10 +1048,10 @@ export default function EditorPage() {
     URL.revokeObjectURL(url);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-  }, [recordedNotes, videoId, startOffset, bpm]);
+  }, [recordedNotes, videoId, startOffset, bpm, keyMode, gridSegments]);
 
   const handleCopy = useCallback(async () => {
-    const json = chartToJson(recordedNotes, startOffset, bpm, undefined, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange);
+    const json = chartToJson(recordedNotes, startOffset, bpm, keyMode, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange);
     try {
       await navigator.clipboard.writeText(json);
     } catch {
@@ -1061,7 +1064,7 @@ export default function EditorPage() {
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  }, [recordedNotes, startOffset, bpm]);
+  }, [recordedNotes, startOffset, bpm, keyMode, gridSegments]);
 
   const handleImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1072,6 +1075,7 @@ export default function EditorPage() {
       const parsed = parseChartData(text);
       if (parsed.notes.length > 0) {
         useGameStore.setState({ recordedNotes: parsed.notes });
+        setKeyMode(parsed.keyMode);
         if (parsed.bpm !== 120) setBpm(parsed.bpm);
         if (parsed.startOffset !== 0) setStartOffset(parsed.startOffset);
         setTempoReady(parsed.bpm > 0);
@@ -1079,7 +1083,7 @@ export default function EditorPage() {
     };
     reader.readAsText(file);
     e.target.value = "";
-  }, [setBpm, setStartOffset]);
+  }, [setBpm, setStartOffset, setKeyMode]);
 
   /** 커뮤니티 공개(POST /charts) — 실패 이유를 담고, 403이면 초대코드 입력 UI를 열어 바로 재시도 가능하게 */
   const publishToCommunity = useCallback(async (entry: LibraryEntry): Promise<boolean> => {
@@ -1232,6 +1236,7 @@ export default function EditorPage() {
 
   const handleLoadFromLibrary = useCallback((entry: LibraryEntry) => {
     useGameStore.setState({ recordedNotes: entry.notes });
+    setKeyMode(entry.keyMode);
     setBpm(entry.bpm);
     setStartOffset(entry.startOffset);
     setSongTitleInput(entry.title);
@@ -1243,7 +1248,7 @@ export default function EditorPage() {
       setIsVideoReady(false);
     }
     setShowLibrary(false);
-  }, [videoId, setBpm, setStartOffset, setVideoId, setYoutubeUrl, setIsVideoReady]);
+  }, [videoId, setBpm, setStartOffset, setVideoId, setYoutubeUrl, setIsVideoReady, setKeyMode]);
 
   useEffect(() => {
     if (!showChangeVideo) return;
@@ -1328,7 +1333,7 @@ export default function EditorPage() {
                 data-testid="editor-keep-current"
                 onClick={() => {
                   if (!videoId) return;
-                  dismissEditResumed(videoId);   // 다시는 이 배너가 안 뜨게(localStorage 기억)
+                  dismissEditResumed(editStateId(videoId, keyMode));   // 다시는 이 배너가 안 뜨게(localStorage 기억)
                   setResumedDraft(false);
                 }}
                 className="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-white bg-white/12 border border-white/22 active:bg-white/25"
@@ -2909,7 +2914,7 @@ export default function EditorPage() {
               {t("총 {n}노트 · BPM {bpm} · Start {s}s", { n: recordedNotes.length, bpm, s: startOffset.toFixed(3) })}
             </div>
             <pre className="text-xs text-green-400 font-mono leading-relaxed whitespace-pre-wrap break-all bg-black/40 rounded-xl p-3">
-              {chartToJson(recordedNotes, startOffset, bpm, undefined, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange)}
+              {chartToJson(recordedNotes, startOffset, bpm, keyMode, gridSegments, useGameStore.getState().breaks, useGameStore.getState().transplantRange)}
             </pre>
           </div>
         </div>

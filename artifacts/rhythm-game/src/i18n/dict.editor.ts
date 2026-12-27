@@ -275,6 +275,8 @@ export const EN_EDITOR: Record<string, string> = {
   "드래그해서 시간 이동": "Drag to move in time",
   "선택 구간을 1격자 늦게 (화면 위)": "Move selection 1 grid later (up)",
   "선택 구간을 1격자 일찍 (화면 아래)": "Move selection 1 grid earlier (down)",
+  "선택 노트를 왼쪽 레인으로": "Move selected notes one lane left",
+  "선택 노트를 오른쪽 레인으로": "Move selected notes one lane right",
   "지금 편집 중인 채보로 게임 플레이(판정 확인)": "Play this chart to check judgment",
   "구간": "Sections",
   "응답 없음": "no response",
