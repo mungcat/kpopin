@@ -450,8 +450,16 @@ router.get("/manage/list", (req, res) => {
     });
 
   const page = filtered.slice(offset, offset + limit).map((r) => {
-    const play = r.share_url || `https://sing.tail8e6e1a.ts.net/?json=/pub/autochart/${r.vid}.json`;
-    const edit = `https://sing.tail8e6e1a.ts.net/?json=/pub/autochart/${r.vid}.json&edit=1`;
+    /**
+     * 🔗 배포전(pre) 곡의 재생·편집 링크 기준 오리진.
+     *   예전엔 `sing.tail8e6e1a.ts.net`(개발 PC 펀널)이 하드코딩돼 있어 PC가 꺼지면 열리지 않았다.
+     *   → `PUBLIC_BASE_URL`(없으면 kpopin.fly.dev)로 만들어 어디서 열든 동작하게 한다.
+     *   발행된 곡은 share_url(이미 fly 도메인)을 그대로 쓰므로 영향 없다.
+     */
+    const ORIGIN = (process.env.PUBLIC_BASE_URL || "https://kpopin.fly.dev").replace(/\/+$/, "");
+    const chartQs = `/pub/autochart/${r.vid}.json`;
+    const play = r.share_url || `${ORIGIN}/?json=${chartQs}`;
+    const edit = `${ORIGIN}/?json=${chartQs}&edit=1`;
     /**
      * 🎛️ 메이킹 출신 표시 (2026-11-07 종호님 요청)
      *   이 링크로 들어온 플레이는 리절트가 **메이킹 전용 결과**(메이킹으로/편집하기/바로 발행/삭제)로 바뀌고
