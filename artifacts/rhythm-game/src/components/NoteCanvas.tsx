@@ -4,6 +4,7 @@ import { useConfigStore } from "../store/configStore";
 import { getLaneColors, BASE_NOTE_FALL_TIME, KEY_ZONE_HEIGHT } from "../utils/chart";
 import { feverLevelForCombo, feverSpeedMult } from "../utils/fever";
 import { rampedSpeedMult } from "../utils/speedRamp";
+import { capTouchLanes, isSevenKeyBoundaryTouch, lanesAtTouchX } from "../utils/touchLanes";
 /**
  * 노트 높이 — **레인 폭에 비례**해야 한다(고정 px 금지).
  * ⚠️ 고정 20px 이던 시절: 폰(폭 390 → 레인 78px)에서는 20px 이 딱 맞았지만,
@@ -35,7 +36,8 @@ interface NoteCanvasProps {
 export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const activeTouches = useRef<Map<number, number>>(new Map());
+  // pointerId → 그 손가락이 누르고 있는 레인들. 7키 플레이 터치는 경계에서 2레인이 될 수 있다.
+  const activeTouches = useRef<Map<number, { lanes: Set<number>; boundary: boolean }>>(new Map());
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -360,17 +362,6 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
     return () => observer.disconnect();
   }, [draw]);
 
-  const getLaneFromX = useCallback((clientX: number): number => {
-    const canvas = canvasRef.current;
-    if (!canvas) return -1;
-    const laneCount = useGameStore.getState().keyMode;
-    const rect = canvas.getBoundingClientRect();
-    const relX = clientX - rect.left;
-    const laneW = rect.width / laneCount;
-    const lane = Math.floor(relX / laneW);
-    return Math.max(0, Math.min(laneCount - 1, lane));
-  }, []);
-
   /**
    * 드래그 판정 여유: 새 레인 **중심에서 레인 폭의 이 비율 이내**로 들어와야 드래그로 인정한다.
    * (0.3 → 경계를 20% 이상 넘어가야 함) 값이 작을수록 드래그가 둔해지고,
@@ -378,40 +369,64 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
    */
   const DRAG_DEAD_ZONE = 0.3;
 
-  const laneFromPoint = useCallback(
-    (clientX: number, laneCount: number, rect: DOMRect): number => {
-      const relX = clientX - rect.left;
-      const laneW = rect.width / laneCount;
-      const lane = Math.floor(relX / laneW);
-      return Math.max(0, Math.min(laneCount - 1, lane));
-    },
-    [],
-  );
+  const otherActiveLanes = useCallback((pointerId: number): Set<number> => {
+    const lanes = new Set<number>();
+    for (const [id, touch] of activeTouches.current) {
+      if (id === pointerId) continue;
+      for (const lane of touch.lanes) lanes.add(lane);
+    }
+    return lanes;
+  }, []);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
-      const lane = getLaneFromX(e.clientX);
-      if (lane < 0) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const state = useGameStore.getState();
+      const rect = canvas.getBoundingClientRect();
+      // 🎹 7키 플레이 터치만 버튼 사이 경계에서 인접 2레인을 동시에 누른다.
+      //    5키·에디터 녹음·PC 마우스는 기존처럼 1레인이다.
+      const boundary = isSevenKeyBoundaryTouch({
+        keyMode: state.keyMode,
+        mode: state.mode,
+        pointerType: e.pointerType,
+      });
+      const desired = lanesAtTouchX({
+        relX: e.clientX - rect.left,
+        width: rect.width,
+        laneCount: state.keyMode,
+        boundary,
+      });
+      const lanes = boundary
+        ? capTouchLanes(desired, otherActiveLanes(e.pointerId))
+        : desired;
       // ⚠️ 터치에는 setPointerCapture를 쓰지 않는다: iOS/안드로이드에서 이미 다른 손가락이
       //    캡처된 상태에서 새 손가락을 캡처하면 이벤트가 엇갈려 **한쪽 터치가 씹히는** 문제가 있다.
       //    (레인 컨테이너가 화면 전체를 덮고 있어 캡처 없이도 좌표를 정확히 얻는다)
       if (e.pointerType !== "touch") {
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
       }
-      activeTouches.current.set(e.pointerId, lane);
-      onLaneTouchStart?.(lane, false, e.timeStamp);
+      activeTouches.current.set(e.pointerId, { lanes: new Set(lanes), boundary });
+      for (const lane of lanes) onLaneTouchStart?.(lane, false, e.timeStamp);
     },
-    [getLaneFromX, onLaneTouchStart]
+    [onLaneTouchStart, otherActiveLanes]
   );
 
   const endPointer = useCallback(
     (pointerId: number, eventWallMs?: number) => {
-      const lane = activeTouches.current.get(pointerId);
+      const touch = activeTouches.current.get(pointerId);
+      if (!touch) return;
       activeTouches.current.delete(pointerId);
-      if (lane !== undefined) onLaneTouchEnd?.(lane, eventWallMs);
+      const stillHeld = otherActiveLanes(pointerId);
+      for (const lane of touch.lanes) {
+        // 7키 경계 터치에서는 같은 레인을 다른 손가락도 누르고 있으면 마지막 손가락이
+        // 뗄 때만 놓는다(롱노트 홀드가 중간에 끊기지 않게). 그 외 입력은 기존 동작 유지.
+        if (touch.boundary && stillHeld.has(lane)) continue;
+        onLaneTouchEnd?.(lane, eventWallMs);
+      }
     },
-    [onLaneTouchEnd]
+    [onLaneTouchEnd, otherActiveLanes]
   );
 
   const handlePointerUp = useCallback(
@@ -443,8 +458,8 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
   // 단, 롱노트를 누르고 있는 중이면 손가락이 살짝 밀려도 홀드를 놓지 않는다(놓으면 미스로 끊김).
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      const prev = activeTouches.current.get(e.pointerId);
-      if (prev === undefined) return; // 눌려 있는 손가락만 추적
+      const touch = activeTouches.current.get(e.pointerId);
+      if (!touch) return; // 눌려 있는 손가락만 추적
       const canvas = canvasRef.current;
       if (!canvas) return;
       // 🎵 홀드 보호: 롱노트를 **누르고 있는 동안**에는 손가락이 살짝 밀려도 홀드를 놓지 않는다.
@@ -456,24 +471,48 @@ export default function NoteCanvas({ onLaneTouchStart, onLaneTouchEnd }: NoteCan
       //    (2026-10 신고: "롱노트 끝나고 다음 노트 미끄러져 치기가 미스가 잘 난다").
       //    끝난 홀드는 그냥 지나가게 허용하고, onLaneTouchEnd 가 조용히 정리(releaseHoldSilent)한다.
       const holdState = useGameStore.getState();
-      const activeHold = holdState.activeHolds[prev];
-      if (activeHold && holdState.currentTime < activeHold.endTime) return;
+      const holding = [...touch.lanes].some((lane) => {
+        const activeHold = holdState.activeHolds[lane];
+        return !!activeHold && holdState.currentTime < activeHold.endTime;
+      });
+      if (holding) return;
 
       const laneCount = holdState.keyMode;
       const rect = canvas.getBoundingClientRect();
-      const lane = laneFromPoint(e.clientX, laneCount, rect);
-      if (lane === prev) return;
-      // 미세 흔들림으로 옆 레인 노트를 먹어버리지 않도록, 손가락이 새 레인 안쪽으로
-      // 충분히 들어왔을 때만(=레인 폭의 DEAD_ZONE 이상) 레인 변경으로 인정한다.
-      const laneW = rect.width / laneCount;
-      const centerDist = Math.abs(e.clientX - (rect.left + (lane + 0.5) * laneW));
-      if (centerDist > laneW * DRAG_DEAD_ZONE) return;
+      const desired = lanesAtTouchX({
+        relX: e.clientX - rect.left,
+        width: rect.width,
+        laneCount,
+        boundary: touch.boundary,
+        currentLanes: touch.lanes,
+      });
+      const nextLanes = touch.boundary
+        ? capTouchLanes(desired, otherActiveLanes(e.pointerId))
+        : desired;
+      const next = new Set(nextLanes);
+      const same = next.size === touch.lanes.size && [...next].every((lane) => touch.lanes.has(lane));
+      if (same) return;
 
-      activeTouches.current.set(e.pointerId, lane);
-      onLaneTouchEnd?.(prev, e.timeStamp);
-      onLaneTouchStart?.(lane, true, e.timeStamp);
+      if (!touch.boundary) {
+        // 기존 1레인 드래그의 미세 흔들림 방지 규칙은 그대로 둔다.
+        const lane = nextLanes[0];
+        if (lane === undefined) return;
+        const laneW = rect.width / laneCount;
+        const centerDist = Math.abs(e.clientX - (rect.left + (lane + 0.5) * laneW));
+        if (centerDist > laneW * DRAG_DEAD_ZONE) return;
+      }
+
+      const removed = [...touch.lanes].filter((lane) => !next.has(lane));
+      const added = nextLanes.filter((lane) => !touch.lanes.has(lane));
+      activeTouches.current.set(e.pointerId, { lanes: next, boundary: touch.boundary });
+      const stillHeld = otherActiveLanes(e.pointerId);
+      for (const lane of removed) {
+        if (touch.boundary && stillHeld.has(lane)) continue;
+        onLaneTouchEnd?.(lane, e.timeStamp);
+      }
+      for (const lane of added) onLaneTouchStart?.(lane, true, e.timeStamp);
     },
-    [laneFromPoint, onLaneTouchStart, onLaneTouchEnd]
+    [onLaneTouchStart, onLaneTouchEnd, otherActiveLanes]
   );
 
   return (
