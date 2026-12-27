@@ -1,0 +1,16 @@
+# Docker 빌드 컨텍스트 최소화 (Windows에서 666MB 전송 → tar 모드 오류)
+node_modules
+**/node_modules
+.git
+.gitignore
+data
+backups
+dist
+**/dist
+.hermes
+logs
+*.log
+*.bak
+*.bak.*
+.DS_Store
+Thumbs.db
