@@ -177,6 +177,8 @@ export const EN_MODS: Record<string, string> = {
     "Ranking bonus by mission grade (up to +{max}) · this week only, resets Sunday 00:00",
   "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · 올콤보 +{ac} · 퍼펙트 +{pf} · 뱃지 최대 +{badge}":
     "D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · All Combo +{ac} · Perfect +{pf} · badge up to +{badge}",
+  "퍼펙트": "Perfect",
+  "뱃지 최대": "badge up to",
   "3곡 모두 완주 — 뱃지 획득!": "All 3 cleared — badge earned!",
 
   // ── 메뉴·리스트·결과·미션 누락 키 (2026-11-09 EN 누락 보완) ────────────────

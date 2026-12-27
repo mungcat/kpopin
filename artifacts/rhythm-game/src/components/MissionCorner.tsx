@@ -129,22 +129,27 @@ export function MissionCorner() {
 
       {/* 미션 베네핏 — 짧게 두 줄만 (2026-12-24 종호님: 장황하게 티내지 말고 은근하게) */}
       <div className="mb-2.5 text-[11px] leading-relaxed text-white/45" data-testid="mission-benefit">
-        <p>
+        <p className="[word-break:keep-all]">
           {t("미션곡 그레이드만큼 랭킹 추가 점수 (최대 +{max}) · 그 주에만 해당, 일요일 00:00 리셋", {
             max: (table.grade.PERFECT * 3 + table.badge.ALLCOMBO).toLocaleString(),
           })}
         </p>
-        <p className="text-white/35 text-[10px]">
-          {t("D +{d} · C +{c} · B +{b} · A +{a} · S +{s} · 올콤보 +{ac} · 퍼펙트 +{pf} · 뱃지 최대 +{badge}", {
-            d: table.grade.D,
-            c: table.grade.C,
-            b: table.grade.B,
-            a: table.grade.A,
-            s: table.grade.S,
-            ac: table.grade.ALLCOMBO,
-            pf: table.grade.PERFECT,
-            badge: table.badge.ALLCOMBO,
-          })}
+        <p className="text-white/35 text-[10px] tabular-nums flex flex-wrap gap-x-1.5">
+          {[
+            `D +${table.grade.D}`,
+            `C +${table.grade.C}`,
+            `B +${table.grade.B}`,
+            `A +${table.grade.A}`,
+            `S +${table.grade.S}`,
+            `${t("올콤보")} +${table.grade.ALLCOMBO}`,
+            `${t("퍼펙트")} +${table.grade.PERFECT}`,
+            `${t("뱃지 최대")} +${table.badge.ALLCOMBO}`,
+          ].map((item, i) => (
+            <span key={item} className="whitespace-nowrap">
+              {item}
+              {i < 7 ? <span className="text-white/20 ml-1.5">·</span> : null}
+            </span>
+          ))}
         </p>
       </div>
 
@@ -165,7 +170,7 @@ export function MissionCorner() {
                   cleared || inRun ? "rgba(255,215,154,0.55)" : "rgba(255,255,255,0.10)",
               }}
             >
-              <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+              <div className="relative w-full" style={{ aspectRatio: "16/10" }}>
                 <img
                   src={ytThumbUrl(song.videoId) ?? ""}
                   alt={song.title}
@@ -176,12 +181,12 @@ export function MissionCorner() {
                   className="absolute inset-0"
                   style={{
                     background:
-                      "linear-gradient(180deg, rgba(10,5,16,0.55) 0%, rgba(10,5,16,0.05) 40%, rgba(10,5,16,0.85) 100%)",
+                      "linear-gradient(180deg, rgba(10,5,16,0.45) 0%, rgba(10,5,16,0) 45%)",
                   }}
                 />
-                <div className="absolute top-1 left-1 right-1 flex items-center gap-1">
+                <div className="absolute top-1 left-1 right-1 flex items-start gap-1">
                   <span
-                    className="text-[8px] font-black px-1 py-0.5 rounded leading-none shrink-0"
+                    className="text-[8px] font-black px-1 py-0.5 rounded leading-none shrink-0 whitespace-nowrap"
                     style={{ background: "rgba(255,95,162,0.85)", color: "#2a0b18" }}
                   >
                     {song.order} {t(DIFF_LABEL[song.difficulty])}
@@ -189,41 +194,44 @@ export function MissionCorner() {
                   <span className="flex-1" />
                   {song.full && <FullBadge />}
                 </div>
-                <span className="absolute top-5 right-1 flex">
+                <span className="absolute bottom-1 right-1 flex">
                   <Badge value={per?.grade ?? null} size="xs" dim={!cleared} />
                 </span>
-                <div className="absolute bottom-0 left-0 right-0 p-1.5">
-                  <p className="text-white text-[10px] font-bold leading-tight truncate">
-                    {song.title}
-                  </p>
-                  <p className="text-white/55 text-[9px] truncate leading-tight">{song.artist}</p>
-                  <div className="flex items-center gap-1 mt-0.5">
-                    {per?.cleared && (
-                      <span
-                        className="text-[9px] font-black leading-none tabular-nums"
-                        style={{ color: "#FFD79A" }}
-                      >
-                        {per.accuracy.toFixed(1)}%
-                      </span>
-                    )}
-                    {(per?.bonus ?? 0) > 0 && (
-                      <span
-                        className="text-[9px] font-black leading-none tabular-nums text-amber-200"
-                        data-testid="mission-song-bonus"
-                      >
-                        +{(per?.bonus ?? 0).toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                  {(() => {
-                    const hint = nextGradeHint(per, table);
-                    if (!hint) return null;
-                    return (
-                      <p
-                        className="text-white/45 text-[8px] leading-tight truncate mt-0.5"
-                        data-testid="mission-next-grade"
-                      >
-                        {per?.cleared
+              </div>
+              {/* 제목·아티스트·힌트는 이미지 아래 고정 높이 블록 — 뱃지와 겹치지 않는다 (2026-12-27) */}
+              <div className="p-1.5" style={{ background: "rgba(10,5,16,0.55)" }}>
+                <p className="text-white text-[10px] font-bold leading-tight truncate">
+                  {song.title}
+                </p>
+                <p className="text-white/55 text-[9px] truncate leading-tight">{song.artist}</p>
+                <div className="flex items-center gap-1 mt-0.5 h-3">
+                  {per?.cleared && (
+                    <span
+                      className="text-[9px] font-black leading-none tabular-nums"
+                      style={{ color: "#FFD79A" }}
+                    >
+                      {per.accuracy.toFixed(1)}%
+                    </span>
+                  )}
+                  {(per?.bonus ?? 0) > 0 && (
+                    <span
+                      className="text-[9px] font-black leading-none tabular-nums text-amber-200"
+                      data-testid="mission-song-bonus"
+                    >
+                      +{(per?.bonus ?? 0).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                {(() => {
+                  const hint = nextGradeHint(per, table);
+                  return (
+                    <p
+                      className="text-white/45 text-[8px] leading-tight truncate mt-0.5 h-2.5"
+                      data-testid="mission-next-grade"
+                    >
+                      {!hint
+                        ? "\u00a0"
+                        : per?.cleared
                           ? hint.needAccuracy !== null
                             ? t("다음 {grade} +{bonus} · 정확도 {acc}%↑", {
                                 grade: hint.grade,
@@ -235,10 +243,9 @@ export function MissionCorner() {
                                 bonus: hint.bonus,
                               })
                           : t("완주하면 +{n}점부터", { n: hint.bonus })}
-                      </p>
-                    );
-                  })()}
-                </div>
+                    </p>
+                  );
+                })()}
               </div>
             </div>
           );

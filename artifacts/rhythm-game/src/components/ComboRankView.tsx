@@ -95,7 +95,7 @@ function RankHeader() {
 
   return (
     <div
-      className="flex items-center gap-3 rounded-xl border px-3 py-2"
+      className="flex items-stretch gap-3 rounded-xl border px-3 py-2.5"
       style={{
         borderColor: "rgba(255,95,162,0.32)",
         background: "linear-gradient(90deg, rgba(255,95,162,0.13), rgba(168,85,247,0.09))",
@@ -103,16 +103,16 @@ function RankHeader() {
       data-testid="rank-reset-banner"
     >
       {/* 왼쪽 = 설명 (왼쪽 정렬) */}
-      <div className="min-w-0 flex-1">
-        <p className="text-[10px] leading-snug text-white/55">
+      <div className="min-w-0 flex-1 flex flex-col justify-center">
+        <p className="text-[10px] leading-relaxed text-white/55 [text-wrap:balance] [word-break:keep-all]">
           {t("최종 점수 = 세션 최고 콤보 + 이번 주 미션 추가 점수예요")}
         </p>
-        <p className="mt-0.5 text-[10px] font-bold leading-snug text-white/35">
+        <p className="mt-1 text-[10px] font-bold leading-none text-white/35 whitespace-nowrap">
           {t("매주 일요일 00:00 초기화")}
         </p>
       </div>
-      {/* 오른쪽 = 카운트다운 (오른쪽 정렬 · 크게) */}
-      <div className="shrink-0 text-right">
+      {/* 오른쪽 = 카운트다운 (오른쪽 정렬 · 크게 · 고정 폭이라 설명 줄바꿈이 흔들리지 않는다) */}
+      <div className="shrink-0 w-[84px] border-l border-white/10 pl-3 flex flex-col items-end justify-center text-right">
         <p className="text-[9px] font-bold leading-none text-white/45">{t("⏳ 초기화까지")}</p>
         <p
           className="mt-1 font-black tabular-nums leading-none"
@@ -277,7 +277,7 @@ export function ComboRankView() {
             {/* 💬 ID 옆에 코멘트(볼드 아님) + 🏅 미션 뱃지까지 **한 줄에** (2026-11-29 종호님) */}
             <div className="flex items-center gap-1.5 min-w-0">
               <p
-                className={`text-white/45 text-[13px] font-normal min-w-0 ${
+                className={`text-white/45 text-[13px] font-normal min-w-0 flex-1 ${
                   meCommentOpen ? "whitespace-normal break-words" : "truncate"
                 }`}
               >
@@ -440,100 +440,114 @@ export function ComboRankView() {
                   >
                     {r.rank}
                   </span>
+                  {/*
+                    행 레이아웃 고정 2줄 (2026-12-27 종호님: 이름 길이에 따라 뱃지·추가점수가
+                    줄바꿈돼 행 높이가 들쭉날쭉하던 문제)
+                     · 1줄 = 이름·코멘트(말줄임) | 최종 점수
+                     · 2줄 = 뱃지+추가점수(항상 왼쪽 같은 자리) · 플레이 요약(말줄임) | 점수 내역
+                    이름이 길어도 뱃지는 절대 다음 줄로 떨어지지 않고, 모든 행 높이가 같다.
+                  */}
                   <div className="min-w-0 flex-1">
-                    <p className="text-white text-[14px] font-bold flex items-center flex-wrap">
-                      <span
-                        className={`min-w-0 ${
+                    <div className={`flex items-center gap-2 ${commentOpen ? "min-h-5" : "h-5"}`}>
+                      <p
+                        className={`min-w-0 flex-1 text-white text-[14px] font-bold leading-5 ${
                           commentOpen ? "whitespace-normal break-words" : "truncate"
                         }`}
                       >
                         {r.nickname}
-                      </span>
-                      {/* 💬 코멘트 = ID 옆 **같은 줄**, 볼드 아님 (2026-11-29 종호님).
-                          행을 펼치면 전체가 보이고, 코멘트만 탭해도 펼침/접힘이 된다 (2026-12-16) */}
-                      {r.comment && (
-                        <span
-                          className={`ml-1 text-white/45 text-[11px] font-normal cursor-pointer min-w-0 ${
-                            commentOpen ? "whitespace-normal break-words" : "truncate"
-                          }`}
-                          data-testid="rank-comment"
-                          data-open={commentOpen ? "1" : "0"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenCommentKey(commentOpen ? null : commentKey);
-                          }}
-                          style={{ touchAction: "manipulation" }}
-                        >
-                          · {r.comment}
-                          <span aria-hidden className="ml-0.5 text-white/30">
-                            {commentOpen ? "▴" : "▾"}
+                        {r.comment && (
+                          <span
+                            className="ml-1 text-white/45 text-[11px] font-normal cursor-pointer"
+                            data-testid="rank-comment"
+                            data-open={commentOpen ? "1" : "0"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenCommentKey(commentOpen ? null : commentKey);
+                            }}
+                            style={{ touchAction: "manipulation" }}
+                          >
+                            · {r.comment}
+                            <span aria-hidden className="ml-0.5 text-white/30">
+                              {commentOpen ? "▴" : "▾"}
+                            </span>
                           </span>
-                        </span>
+                        )}
+                      </p>
+                      {r.flagged ? (
+                        <p
+                          className="shrink-0 text-rose-300 font-black text-[11px] leading-none whitespace-nowrap"
+                          data-testid="rank-flagged"
+                        >
+                          🚫 {t("어뷰징 감지")}
+                        </p>
+                      ) : (
+                        <p
+                          className="shrink-0 text-white font-black text-[13px] leading-none tabular-nums"
+                          data-testid="rank-final-score"
+                        >
+                          {(r.finalScore ?? r.combo).toLocaleString()}
+                        </p>
                       )}
-                      {/* 🏅 개인 업적 = 최고 등급 댓지 **하나만** 공개 (2026-11-10) */}
+                    </div>
+                    <div className="flex items-center gap-1.5 h-4 mt-0.5">
                       {bestOf(r) && (
                         <span
-                          className="ml-1.5 inline-flex items-center align-middle"
+                          className="shrink-0 inline-flex items-center"
                           data-testid="rank-badge"
                         >
                           <Badge value={bestOf(r)} size="xs" />
+                          <MissionBonusText bonus={r.missionBonus} badge={bestOf(r)} />
                         </span>
                       )}
-                      {/* 🎯 뱃지 옆 미션 추가 점수 (2026-12-24) */}
-                      <MissionBonusText bonus={r.missionBonus} badge={bestOf(r)} />
-                    </p>
-                    {/* 🏆 접힘 요약 — 곡 수 + **랭킹에 등록한 곡** (🚫 블라인드 행은 감춘다) */}
-                    {!r.flagged && (r.regTitle || played > 0) ? (
-                      <p
-                        className="text-white/45 text-[10px] truncate"
-                        data-testid="rank-play-summary"
-                      >
-                        {t("🎧 {n}곡 플레이", { n: played })}
-                        {r.regTitle
-                          ? ` · 🏆 ${r.regTitle}${
-                              r.regScore
-                                ? ` · ${t("{n}점", { n: r.regScore.toLocaleString() })}`
-                                : ""
-                            }`
-                          : ""}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="text-right shrink-0">
-                    {r.flagged ? (
-                      <p
-                        className="text-rose-300 font-black text-[11px] leading-tight whitespace-nowrap"
-                        data-testid="rank-flagged"
-                      >
-                        🚫 {t("어뷰징 감지")}
-                      </p>
-                    ) : (
-                      <>
-                        <p className="text-white font-black text-xs tabular-nums" data-testid="rank-final-score">
-                          {(r.finalScore ?? r.combo).toLocaleString()}
+                      {!bestOf(r) && (r.missionBonus ?? 0) > 0 && (
+                        <span className="shrink-0 inline-flex items-center">
+                          <MissionBonusText bonus={r.missionBonus} badge={bestOf(r)} />
+                        </span>
+                      )}
+                      {!r.flagged && (r.regTitle || played > 0) ? (
+                        <p
+                          className="min-w-0 flex-1 text-white/45 text-[10px] leading-4 truncate"
+                          data-testid="rank-play-summary"
+                        >
+                          {t("🎧 {n}곡 플레이", { n: played })}
+                          {r.regTitle
+                            ? ` · 🏆 ${r.regTitle}${
+                                r.regScore
+                                  ? ` · ${t("{n}점", { n: r.regScore.toLocaleString() })}`
+                                  : ""
+                              }`
+                            : ""}
                         </p>
-                        {(r.missionBonus ?? 0) > 0 ? (
-                          <p className="text-white/40 text-[9px] tabular-nums" data-testid="rank-score-breakdown">
+                      ) : (
+                        <span className="min-w-0 flex-1" />
+                      )}
+                      {!r.flagged &&
+                        ((r.missionBonus ?? 0) > 0 ? (
+                          <p
+                            className="shrink-0 text-white/40 text-[9px] leading-none tabular-nums whitespace-nowrap"
+                            data-testid="rank-score-breakdown"
+                          >
                             {t("기본 {base} + 미션 {bonus}", {
                               base: r.combo.toLocaleString(),
                               bonus: (r.missionBonus ?? 0).toLocaleString(),
                             })}
                           </p>
                         ) : (
-                          <p className="text-white/25 text-[9px] tabular-nums">
+                          <p className="shrink-0 text-white/25 text-[9px] leading-none tabular-nums whitespace-nowrap">
                             {r.score.toLocaleString()} · {r.accuracy}%
                           </p>
-                        )}
-                      </>
-                    )}
+                        ))}
+                    </div>
                   </div>
-                  {canOpen && (
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 text-white/45 transition-transform ${
-                        open ? "rotate-180" : ""
-                      }`}
-                    />
-                  )}
+                  <span className="w-3.5 shrink-0 flex items-center justify-center">
+                    {canOpen && (
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-white/45 transition-transform ${
+                          open ? "rotate-180" : ""
+                        }`}
+                      />
+                    )}
+                  </span>
                 </button>
 
                 {/* 🚫 어뷰징 감지 안내 — 블라인드 처리된 칸에만 뜬다 (2026-12-08 종호님) */}
