@@ -671,6 +671,7 @@ export default function MenuPage() {
   //    하단 1개 쇼폼 고정. 최근 7일 콘텐츠가 없거나 형식 풀이 부족하면 기존 최신순으로 폴백.
   //    '더보기'(viewMode=latest)는 allCommunityCharts 전체 최신순 그대로 — 여기 섞기 적용 안 함.
   //    섞기는 마운트 시 randomSeed 기준이라 새로고침/재방문 때 바뀌고, 같은 화면 안에서는 고정.
+  //    발행일 가중치(2026-12-27 종호님): 당일 2.00배에서 등차 감쇄해 6일 뒤 1.00배.
   const latestCharts = useMemo(() => {
     const fallback = allCommunityCharts.slice(0, 3);
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -685,14 +686,19 @@ export default function MenuPage() {
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const shuffled = <T,>(arr: T[]): T[] => {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
+    // 가중 랜덤 순서: 각 곡에 rand^(1/가중치) 키를 매겨 큰 순으로 뽑는다
+    // (가중치에 비례하는 확률로, 중복 없이 순서가 정해지는 표준 방식).
+    const kstDay = (ts: number) => Math.floor((ts + 9 * 3600 * 1000) / 86400000);
+    const todayKst = kstDay(Date.now());
+    const weightOf = (c: CommunityChart) => {
+      const age = Math.min(6, Math.max(0, todayKst - kstDay(c.publishedAt)));
+      return 2 - age / 6; // 당일 2.00 → 6일 뒤 1.00 등차 감쇄
     };
+    const shuffled = (arr: CommunityChart[]): CommunityChart[] =>
+      arr
+        .map((c) => ({ c, key: Math.pow(Math.max(rand(), 1e-12), 1 / weightOf(c)) }))
+        .sort((a, b) => b.key - a.key)
+        .map((x) => x.c);
     const songKey = (c: CommunityChart) =>
       c.videoId ?? `${c.artist}::${c.title}`.toLowerCase();
     const picked: (CommunityChart | null)[] = [null, null, null];
