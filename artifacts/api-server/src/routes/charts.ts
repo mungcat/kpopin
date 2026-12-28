@@ -33,6 +33,7 @@ import {
 } from "../middlewares/betaGate";
 import { rateLimit, clientIp } from "../middlewares/rateLimit";
 import { sharePageHandler } from "../lib/sharePage";
+import { chartDifficulty } from "../lib/difficulty";
 
 const router: IRouter = Router();
 
@@ -476,6 +477,7 @@ function chartDurationSec(c: ChartRow): number | null {
 
 /** DB row → API 응답 (기존 응답 스키마와 100% 동일하게 유지) */
 function toPublic(c: ChartRow) {
+  const difficulty = chartDifficulty(c);
   return {
     id: c.id,
     title: c.title,
@@ -504,6 +506,10 @@ function toPublic(c: ChartRow) {
     hasChart: !!c.chartData,
     /** 🎚️ 채보 길이(초) — 롱폼(≥95초)/숏폼 자동 분류용. null = 길이 미상(구버전 행) */
     durationSec: chartDurationSec(c),
+    /** 🎚️ 난이도 점수(A안 피크 블렌드, lib/difficulty.ts) — 카드 등급·쉬운순/어려운순 정렬용. null = 본문 없음 */
+    difficultyScore: difficulty?.score ?? null,
+    /** 🎚️ 난이도 등급(쉬움/보통/어려움/아주어려움) — i18n 키 그대로 */
+    difficultyTier: difficulty?.tier ?? null,
   };
 }
 

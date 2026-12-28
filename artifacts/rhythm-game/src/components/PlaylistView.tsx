@@ -9,7 +9,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { FULL_CHART_SEC } from "./FullBadge";
 import { ytThumbUrl } from "../utils/thumbFit";
 import { matchArtistName, matchChart, normSearch, searchTokens } from "../utils/search";
-import { difficultyLabel, noteDensity } from "../utils/difficulty";
+import { difficultyLabel, difficultyScore } from "../utils/difficulty";
 
 /**
  * 🎧 플레이리스트 탭 (2026-10-24 신설) — 사용자 확정 사양
@@ -80,6 +80,9 @@ export interface PlaylistChart {
   weeklyLikes?: Record<string, number>;
   /** 채보 길이(초) — 서버가 채보 본문에서 계산해 내려준다(롱폼/숏폼 분류용) */
   durationSec?: number | null;
+  /** 난이도 점수·등급(A안 피크 블렌드) — 서버가 노트 배열로 계산해 내려준다 */
+  difficultyScore?: number | null;
+  difficultyTier?: "쉬움" | "보통" | "어려움" | "아주어려움" | null;
 }
 
 interface Props {
@@ -192,11 +195,11 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     if (sort === "popular")
       arr.sort((a, b) => (b.plays ?? 0) + (b.likes ?? 0) - ((a.plays ?? 0) + (a.likes ?? 0)));
     else if (sort === "easy" || sort === "hard") {
-      // 밀도 없는 곡은 어느 방향이든 뒤로
+      // 난이도 점수 없는 곡은 어느 방향이든 뒤로
       const dir = sort === "easy" ? 1 : -1;
       arr.sort((a, b) => {
-        const da = noteDensity(a);
-        const db = noteDensity(b);
+        const da = difficultyScore(a);
+        const db = difficultyScore(b);
         if (da == null && db == null) return 0;
         if (da == null) return 1;
         if (db == null) return -1;

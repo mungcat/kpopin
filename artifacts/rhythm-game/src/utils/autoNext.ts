@@ -44,6 +44,9 @@ export interface CommunityChartMeta {
   boostPenaltyDays?: number;
   /** 🏁 채보 길이(초) — 서버 `/charts` 가 내려준다. 95초 이상 = 롱폼(FULL 뱃지) */
   durationSec?: number | null;
+  /** 🎚️ 난이도 점수·등급(A안 피크 블렌드) — 서버가 노트 배열로 계산해 내려준다 */
+  difficultyScore?: number | null;
+  difficultyTier?: "쉬움" | "보통" | "어려움" | "아주어려움" | null;
 }
 
 const HISTORY_KEY = "bmstube_play_history";
