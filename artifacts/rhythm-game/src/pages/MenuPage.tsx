@@ -877,7 +877,7 @@ export default function MenuPage() {
           <div className="flex flex-nowrap items-center gap-1.5 mt-1 overflow-hidden whitespace-nowrap">
             <span
               data-testid="keymode-badge"
-              className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded"
+              className="shrink-0 whitespace-nowrap text-[9px] font-black px-1 py-0.5 rounded"
               style={
                 chart.keyMode === 7
                   ? { background: "rgba(34,211,238,0.22)", color: "#a5f3fc", border: "1px solid rgba(34,211,238,0.45)" }
@@ -1158,7 +1158,7 @@ export default function MenuPage() {
                     <p className="text-white/50 text-[11px] truncate mt-0.5">
                       {randomPick.artist}
                     </p>
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex flex-nowrap items-center gap-2 mt-1.5 whitespace-nowrap overflow-hidden">
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
                         style={{

@@ -446,7 +446,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
           style={{ touchAction: "manipulation" }}
         >
           <div
-            className="relative w-16 shrink-0 rounded-lg overflow-hidden border border-white/8"
+            className="relative w-14 shrink-0 rounded-lg overflow-hidden border border-white/8"
             style={{ aspectRatio: "16/9" }}
           >
             <Thumb
@@ -463,33 +463,33 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
             <p className="text-white text-[11px] font-bold truncate">{title}</p>
             <p className="text-white/40 text-[10px] truncate">{artist}</p>
             {chart && (
-              <p className="text-[9px] mt-0.5 flex items-center gap-1.5" data-testid="playlist-card-meta">
+              <p className="text-[8.5px] mt-0.5 flex flex-nowrap items-center gap-[3px] whitespace-nowrap" data-testid="playlist-card-meta">
                 {/* 🏁 롱폼(풀버전)만 칩으로 표시 — 숏폼은 기본값이라 붙이지 않는다(2026-11-09 종호님) */}
                 {k === "long" && (
                   <span
-                    className="px-1.5 py-px rounded-md font-black"
+                    className="shrink-0 whitespace-nowrap px-1 py-px rounded-md font-black"
                     style={{ background: "rgba(168,85,247,0.22)", color: "#d8b4fe" }}
                   >
                     {t("롱폼")}
                   </span>
                 )}
-                {chart.durationSec != null && <span className="text-white/35">{fmtDur(chart.durationSec)}</span>}
+                {chart.durationSec != null && <span className="shrink-0 whitespace-nowrap text-white/35">{fmtDur(chart.durationSec)}</span>}
                 <span
                   data-testid="keymode-badge"
-                  className={(chart.keyMode ?? 5) === 7 ? "px-1.5 py-px rounded-md font-black" : "text-white/35"}
+                  className={(chart.keyMode ?? 5) === 7 ? "shrink-0 whitespace-nowrap px-1 py-px rounded-md font-black" : "shrink-0 whitespace-nowrap text-white/35"}
                   style={(chart.keyMode ?? 5) === 7 ? { background: "rgba(34,211,238,0.20)", color: "#a5f3fc" } : undefined}
                 >
                   {chart.keyMode ?? 5}K
                 </span>
                 {/* 🏁 FULL 뱃지는 여기 넣지 않는다 — 바로 왼쪽의 `롱폼/숏폼` 칩과 **같은 기준(≥95초)** 이라 중복.
                     (2026-11-09 종호님: "long ver 하고 full 은 같은 의미 아니야?") */}
-                {chart.noteCount ? <span className="text-white/25">{t("{n}노트", { n: chart.noteCount })}</span> : null}
+                {chart.noteCount ? <span className="shrink-0 whitespace-nowrap text-white/25">{t("{n}노트", { n: chart.noteCount })}</span> : null}
                 {difficultyLabel(chart) && (
-                  <span className="text-white/35" data-testid="difficulty-label">{t(difficultyLabel(chart)!)}</span>
+                  <span className="shrink-0 whitespace-nowrap text-white/35" data-testid="difficulty-label">{t(difficultyLabel(chart)!)}</span>
                 )}
                 {/* 📊 홈 카드와 같은 톤으로 **추천수(이번 주) + 토탈 플레이** (2026-11-29 종호님:
                     "각 개별 곡리스트나 아티스트 블럭에 홈 유아이랑 맞춰서 … 추천수 토탈 플레이 카운트") */}
-                <span className="ml-auto flex shrink-0 items-center gap-1.5" data-testid="playlist-card-stats">
+                <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap" data-testid="playlist-card-stats">
                   <span className="flex items-center gap-0.5 text-white/30">
                     <Play className="w-2.5 h-2.5" />
                     {(chart.plays ?? 0).toLocaleString()}

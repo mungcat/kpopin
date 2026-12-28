@@ -53,7 +53,7 @@ export function VersionChip({
   return (
     <span
       data-testid="version-chip"
-      className={`shrink-0 px-1.5 py-0.5 rounded-md font-black text-[9px] leading-none ${className}`}
+      className={`shrink-0 whitespace-nowrap px-1 py-0.5 rounded-md font-black text-[9px] leading-none ${className}`}
       style={
         long
           ? { background: "rgba(168,85,247,0.22)", color: "#d8b4fe" }
