@@ -32,6 +32,7 @@ import { useGameStore } from "../store/gameStore";
 import { useT } from "../i18n";
 import { focusVars, getCachedVertical, loadFocusMap, loadThumbFrames, thumbImgClass, useVerticalThumb, ytThumbUrl } from "../utils/thumbFit";
 import { getWeekKey } from "../utils/week";
+import { difficultyLabel } from "../utils/difficulty";
 import type { CSSProperties } from "react";
 import { favKeyOf, useConfigStore } from "../store/configStore";
 import { extractVideoId } from "../utils/youtube";
@@ -224,7 +225,6 @@ function SongCard({
             </p>
             <p className="text-white/55 text-xs mt-0.5 truncate">
               {artist} · {bpm} BPM
-              {noteCount != null && ` · ${t("{n}노트", { n: noteCount })}`}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
@@ -1167,9 +1167,11 @@ export default function MenuPage() {
                       <span className="text-white/35 text-[10px]">
                         BPM {randomPick.bpm}
                       </span>
-                      <span className="text-white/35 text-[10px]">
-                        · {t("{n}노트", { n: randomPick.noteCount })}
-                      </span>
+                      {difficultyLabel(randomPick) && (
+                        <span className="text-white/35 text-[10px]" data-testid="difficulty-label">
+                          · {t(difficultyLabel(randomPick)!)}
+                        </span>
+                      )}
                       <div className="ml-auto flex items-center gap-1 text-yellow-400 text-[10px] font-bold">
                         <ThumbsUp className="w-2.5 h-2.5" />
                         {randomPick.weeklyLikes?.[getWeekKey()] ?? 0}

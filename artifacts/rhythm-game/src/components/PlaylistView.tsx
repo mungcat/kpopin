@@ -9,6 +9,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { FULL_CHART_SEC } from "./FullBadge";
 import { ytThumbUrl } from "../utils/thumbFit";
 import { matchArtistName, matchChart, normSearch, searchTokens } from "../utils/search";
+import { difficultyLabel, noteDensity } from "../utils/difficulty";
 
 /**
  * 🎧 플레이리스트 탭 (2026-10-24 신설) — 사용자 확정 사양
@@ -51,11 +52,14 @@ export const LONG_FORM_SEC = FULL_CHART_SEC; // = 🏁FULL 기준(95초) — Ful
 
 export type KindFilter = "all" | "long" | "short";
 export type KmFilter = "all" | "5" | "7";
-export type SortKey = "new" | "popular" | "notes" | "bpm" | "title";
+export type SortKey = "new" | "popular" | "easy" | "hard" | "notes" | "bpm" | "title";
 
 export const SORTS: { key: SortKey; label: string }[] = [
   { key: "new", label: "최신순" },
   { key: "popular", label: "인기순" },
+  // 🎚️ 난이도 = 노트수/플레이시간(초당 밀도) — 2026-12-29 종호님 지시
+  { key: "easy", label: "쉬운순" },
+  { key: "hard", label: "어려운순" },
   { key: "notes", label: "노트 많은 순" },
   { key: "bpm", label: "BPM 순" },
   { key: "title", label: "제목 순" },
@@ -188,6 +192,18 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
     const arr = baseSet.filter(passes).slice();
     if (sort === "popular")
       arr.sort((a, b) => (b.plays ?? 0) + (b.likes ?? 0) - ((a.plays ?? 0) + (a.likes ?? 0)));
+    else if (sort === "easy" || sort === "hard") {
+      // 밀도 없는 곡은 어느 방향이든 뒤로
+      const dir = sort === "easy" ? 1 : -1;
+      arr.sort((a, b) => {
+        const da = noteDensity(a);
+        const db = noteDensity(b);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return (da - db) * dir;
+      });
+    }
     else if (sort === "notes") arr.sort((a, b) => (b.noteCount ?? 0) - (a.noteCount ?? 0));
     else if (sort === "bpm") arr.sort((a, b) => (a.bpm ?? 0) - (b.bpm ?? 0));
     else if (sort === "title") arr.sort((a, b) => (a.title || "").localeCompare(b.title || "", "ko"));
@@ -466,7 +482,9 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
                 </span>
                 {/* 🏁 FULL 뱃지는 여기 넣지 않는다 — 바로 왼쪽의 `롱폼/숏폼` 칩과 **같은 기준(≥95초)** 이라 중복.
                     (2026-11-09 종호님: "long ver 하고 full 은 같은 의미 아니야?") */}
-                {chart.noteCount ? <span className="text-white/25">{t("{n}노트", { n: chart.noteCount })}</span> : null}
+                {difficultyLabel(chart) && (
+                  <span className="text-white/35" data-testid="difficulty-label">{t(difficultyLabel(chart)!)}</span>
+                )}
                 {/* 📊 홈 카드와 같은 톤으로 **추천수(이번 주) + 토탈 플레이** (2026-11-29 종호님:
                     "각 개별 곡리스트나 아티스트 블럭에 홈 유아이랑 맞춰서 … 추천수 토탈 플레이 카운트") */}
                 <span className="ml-auto flex shrink-0 items-center gap-1.5" data-testid="playlist-card-stats">
