@@ -6,10 +6,10 @@
  * 적용하지 않으며, 터치로 동시에 눌리는 레인은 최대 4개까지만 허용한다.
  */
 export const SEVEN_KEY_TOUCH_MAX_LANES = 4;
-/** 경계에서 레인 폭의 이 비율 이내면 두 레인 동시 입력으로 본다. */
-export const SEVEN_KEY_BOUNDARY_ENTER_RATIO = 0.18;
-/** 드래그 중에는 조금 더 벗어나야 동시 입력을 풀어 경계에서 깜빡이지 않게 한다. */
-export const SEVEN_KEY_BOUNDARY_EXIT_RATIO = 0.26;
+/** 경계에서 레인 폭의 이 비율 이내면 두 레인 동시 입력으로 본다. (2026-12-28 실플레이 피드백으로 0.18의 약 1.5배) */
+export const SEVEN_KEY_BOUNDARY_ENTER_RATIO = 0.27;
+/** 드래그 중에는 조금 더 벗어나야 동시 입력을 풀어 경계에서 깜빡이지 않게 한다. (0.26의 약 1.5배) */
+export const SEVEN_KEY_BOUNDARY_EXIT_RATIO = 0.39;
 
 export function isSevenKeyBoundaryTouch(opts: {
   keyMode: number;
