@@ -4,22 +4,18 @@
  * 요구사항:
  *   1) 미발행 채보 리스트 관리 페이지 + **비밀 링크**
  *   2) 발행되거나 / 내가 삭제 누르면 리스트에서 **자동 제거**
- *   3) 내가 링크를 주면 그 링크를 **리스트에 추가**(채보 생성까지)
- *   4) **다시 만들기** 버튼 — 같은 곡을 파라미터를 바꿔 다시 생성
  *
  * 설계 메모:
  *   · 리스트의 진실원본 = `data/unreleased_manage.json` (파일 하나, gitignore 대상 아님)
  *   · '발행됨' 판정 = 게임 DB(charts 테이블)의 video_id 집합. 목록 조회 때마다 대조하므로
  *     발행 즉시 **자동으로 목록에서 사라진다**(별도 크론 불필요).
- *   · 채보 생성은 무거운 librosa/yt-dlp 작업이라 **Node 안에서 하지 않는다** →
- *     hermes의 chart-ai venv 파이썬을 subprocess로 띄우고 stdout JSON만 받는다.
- *     (BMStube의 node 프로세스가 죽으면 게임도 죽으므로 절대 인라인 실행 금지)
- *   · 작업은 비동기 잡으로 돌리고 페이지가 폴링한다(채보 1곡 ≈ 40~120초).
+ *   · 정기 채보 제작은 Muse 루틴이 맡고, 간헐 수정은 채팅 요청으로 처리한다.
+ *     게임 안에서 Python 채보 제작을 즉시 실행하던 add/regen/gridfit/syncfix는
+ *     2026-12-28 종호님 결정으로 제거했다(Fly 웹 서버는 게임·API·DB만 담당).
  */
 import { Router, type IRouter } from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { getChart, listCharts, updateChartData } from "@workspace/db";
 import { rateLimit } from "../middlewares/rateLimit";
@@ -29,8 +25,7 @@ import { envFlag } from "../env";
 const router: IRouter = Router();
 
 /**
- * 관리 API 는 삭제·재생성까지 가능한 가장 강한 권한 → IP당 분당 240회로 제한.
- * (페이지가 잡 상태를 폴링하므로 넉넉히, 무차별 대입은 사실상 불가능하게)
+ * 관리 API 는 삭제까지 가능한 강한 권한 → IP당 분당 240회로 제한.
  */
 router.use(rateLimit({ windowMs: 60_000, max: 240, keyPrefix: "manage" }));
 
@@ -38,13 +33,6 @@ const DATA_DIR = path.resolve(__dirname, "../../../data");
 const PUB_DIR = path.join(DATA_DIR, "pub", "autochart");
 const TRASH_DIR = path.join(PUB_DIR, "_trash");
 const MANAGE_FILE = path.join(DATA_DIR, "unreleased_manage.json");
-const LOG_DIR = path.join(DATA_DIR, "manage_logs");
-
-const PY = process.env.KPOPIN_PY
-  || path.resolve(process.env.LOCALAPPDATA || "", "hermes", "venvs", "chart-ai", "Scripts", "python.exe");
-const SCRIPT = process.env.KPOPIN_SCRIPT
-  || path.resolve(process.env.LOCALAPPDATA || "", "hermes", "scripts", "kpopin_autochart.py");
-
 type Item = {
   vid: string;
   title?: string;
@@ -227,83 +215,6 @@ function chartStats(vid: string) {
   }
 }
 
-// ---------------- 비동기 잡 (채보 생성/재생성) ----------------
-type Job = {
-  id: string;
-  kind: "add" | "regen" | "gridfit" | "syncfix" | "keymode7" | "db-sync";
-  vid?: string;
-  started_at: string;
-  status: "running" | "done" | "error";
-  output: string;
-  result?: any;
-};
-const jobs = new Map<string, Job>();
-
-function newJob(kind: Job["kind"], vid?: string): Job {
-  const j: Job = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    kind, vid,
-    started_at: new Date().toISOString(),
-    status: "running",
-    output: "",
-  };
-  jobs.set(j.id, j);
-  // 메모리 누수 방지 — 최근 40개만 보관
-  if (jobs.size > 40) {
-    const oldest = [...jobs.keys()].slice(0, jobs.size - 40);
-    for (const k of oldest) jobs.delete(k);
-  }
-  return j;
-}
-
-function runPython(job: Job, args: string[], scriptOverride?: string) {
-  return new Promise<any>((resolve) => {
-    const child = spawn(PY, [scriptOverride ?? SCRIPT, ...args], {
-      windowsHide: true,
-      env: { ...process.env, PYTHONIOENCODING: "utf-8" },
-    });
-    const chunks: string[] = [];
-    const errs: string[] = [];
-    child.stdout.on("data", (b) => {
-      const s = b.toString("utf8");
-      chunks.push(s);
-      job.output = (job.output + s).slice(-8000);
-    });
-    child.stderr.on("data", (b) => {
-      const s = b.toString("utf8");
-      errs.push(s);
-      job.output = (job.output + s).slice(-8000);
-    });
-    child.on("error", (e) => {
-      job.status = "error";
-      job.output += `\nSPAWN-ERROR ${String(e).slice(0, 300)}`;
-      resolve(null);
-    });
-    child.on("close", (code) => {
-      const out = chunks.join("");
-      // stdout 에서 **마지막 JSON 오브젝트**를 뽑는다(진행 로그가 섞여 있어도 안전)
-      let parsed: any = null;
-      const start = out.indexOf("{");
-      if (start >= 0) {
-        for (let end = out.lastIndexOf("}"); end > start; end = out.lastIndexOf("}", end - 1)) {
-          try { parsed = JSON.parse(out.slice(start, end + 1)); break; } catch { /* 계속 */ }
-        }
-      }
-      if (code !== 0) {
-        job.status = "error";
-        job.output += `\nEXIT ${code} ${(errs.join("")).slice(-400)}`;
-      } else {
-        job.status = "done";
-      }
-      try {
-        fs.mkdirSync(LOG_DIR, { recursive: true });
-        fs.writeFileSync(path.join(LOG_DIR, `${job.id}.log`), `# ${job.kind} ${job.vid ?? ""}\n${job.output}`, "utf8");
-      } catch { /* 로그 실패는 무시 */ }
-      resolve(parsed);
-    });
-  });
-}
-
 // ---------------- 라우트 ----------------
 /**
  * 목록 (2026-10-30 개편) — 앱 메이킹 모드의 리스트업 + 별도 관리 페이지가 **같은 API**를 쓴다.
@@ -481,117 +392,6 @@ router.get("/manage/list", (req, res) => {
     has_more: offset + limit < filtered.length,
     items: page,
     all_count: rows.length,
-    python: PY,
-    script: SCRIPT,
-  });
-});
-
-/** 링크 추가 — 채보 생성은 잡으로 비동기 실행 */
-router.post("/manage/add", async (req, res) => {
-  if (!auth(req)) return deny(res);
-  const raw = String(req.body?.url ?? "").trim();
-  const note = String(req.body?.note ?? "").slice(0, 200);
-  const links = raw.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
-  if (!links.length) return res.status(400).json({ ok: false, error: "url_required" });
-  const bad = links.filter((u) => !/[A-Za-z0-9_-]{11}/.test(u));
-  if (bad.length) return res.status(400).json({ ok: false, error: "invalid_url", bad });
-
-  const job = newJob("add");
-  const args = ["links", "--urls", links.join(" "), "--km", String(req.body?.km ?? 5)];
-  if (req.body?.strict) args.push("--strict");
-  res.json({ ok: true, job: job.id, queued: links.length });
-
-  // 백그라운드 실행 (응답은 이미 나감)
-  runPython(job, args).then((parsed) => {
-    const store = readStore();
-    const now = new Date().toISOString();
-    const okItems = parsed?.items ?? [];
-    for (const it of okItems) {
-      const prev = store.items[it.vid] ?? {};
-      store.items[it.vid] = {
-        ...prev,
-        vid: it.vid,
-        // 🎤 정리된 곡명/아티스트 우선 (2026-12-16: 원제목·채널명이 그대로 저장되던 버그)
-        title: it.song || it.title,
-        artist: it.artist || it.channel,
-        bpm: it.bpm,
-        notes: it.notes,
-        dur: it.dur,
-        match_med_ms: it.match_med_ms,
-        match_60ms_pct: it.match_60ms_pct,
-        warn: it.warn ?? [],
-        added_at: prev.added_at ?? now,
-        note: note || prev.note,
-        status: "unreleased",
-        regen_count: prev.regen_count ?? 0,
-        history: [...(prev.history ?? []), { at: now, action: "add", detail: "링크 추가" }].slice(-20),
-      };
-    }
-    for (const f of parsed?.failed ?? []) {
-      const vid = String(f.vid ?? "");
-      if (!vid) continue;
-      const prev = store.items[vid] ?? {};
-      store.items[vid] = {
-        ...prev, vid, title: f.title ?? prev.title, status: "unreleased",
-        added_at: prev.added_at ?? now, note: note || prev.note,
-        warn: [...(prev.warn ?? []), String(f.why ?? "생성 실패")],
-        history: [...(prev.history ?? []), { at: now, action: "add_failed", detail: String(f.why ?? "") }].slice(-20),
-      };
-    }
-    writeStore(store);
-    job.result = { added: okItems.length, failed: (parsed?.failed ?? []).length };
-  });
-});
-
-/** 다시 만들기 — 파라미터 변형해서 재생성 */
-router.post("/manage/regen", async (req, res) => {
-  if (!auth(req)) return deny(res);
-  const store = readStore();
-  const vid = String(req.body?.vid ?? "");
-  const it = store.items[vid];
-  if (!it) return res.status(404).json({ ok: false, error: "not_found" });
-
-  const mode = String(req.body?.mode ?? "variant");
-  const prevKm = Number(it.km ?? 5);
-  const kw: string[] = [];
-  let km = prevKm;
-  if (mode === "same") {
-    // 같은 설정 그대로 (알고리즘은 결정적 → 거의 동일한 결과)
-  } else if (mode === "keymode") {
-    km = prevKm === 5 ? 7 : 5;
-  } else if (mode === "dense") {
-    kw.push("--target-nps", "4.2", "--min-gap", "0.45", "--eighth-max", "0.30");
-  } else if (mode === "easy") {
-    kw.push("--target-nps", "2.4", "--min-gap", "0.9", "--eighth-max", "0.05");
-  } else if (mode === "double") {
-    kw.push("--double-pct", "25");
-  } else {
-    // variant(기본): 키모드 + 밀도/더블 비율을 조금씩 흔든다
-    const r = Math.random();
-    if (r < 0.34) km = prevKm === 5 ? 7 : 5;
-    else if (r < 0.67) kw.push("--double-pct", String(10 + Math.round(Math.random() * 20)));
-    else kw.push("--target-nps", String((2.8 + Math.random() * 1.4).toFixed(1)));
-  }
-
-  const job = newJob("regen", vid);
-  res.json({ ok: true, job: job.id, vid, mode, km });
-  runPython(job, ["chart", vid, "--km", String(km), "--algo", "v8", ...kw]).then((parsed) => {
-    const store2 = readStore();
-    const cur = store2.items[vid];
-    if (cur) {
-      const st = chartStats(vid);
-      const now = new Date().toISOString();
-      cur.km = km;
-      cur.bpm = st.bpm ?? parsed?.bpm ?? cur.bpm;
-      cur.notes = st.notes ?? parsed?.notes ?? cur.notes;
-      cur.match_med_ms = parsed?.match_med_ms ?? cur.match_med_ms;
-      cur.match_60ms_pct = parsed?.match_60ms_pct ?? cur.match_60ms_pct;
-      cur.regen_count = (cur.regen_count ?? 0) + 1;
-      cur.last_regen_at = now;
-      cur.history = [...(cur.history ?? []), { at: now, action: "regen", detail: `${mode} km=${km}` }].slice(-20);
-      writeStore(store2);
-      job.result = { vid, mode, km, notes: cur.notes, match_med_ms: cur.match_med_ms, match_60ms_pct: cur.match_60ms_pct };
-    }
   });
 });
 
@@ -633,91 +433,6 @@ router.post("/manage/db-sync", (req, res) => {
     bpm,
     breaks: Array.isArray(parsed?.breaks) ? parsed.breaks.length : 0,
     gridSegments: Array.isArray(parsed?.gridSegments) ? parsed.gridSegments.length : 0,
-  });
-});
-
-/**
- * 🎚 롱폼 **격자 세그먼트 자동 추정** (2026-11-08 종호님:
- *   *"1번으로 하되 30초마다 bpm잡고 역산해서 해당 구간을 자동으로 찾아야겟지??"*)
- *
- * · 30초 창마다 beat_track 으로 BPM 을 다시 잡고 **박 위상(원형평균)을 역산**한다.
- * · 직전 격자를 외삽한 기대 위상과 크게 어긋나면(=브레이크·템포체인지) 새 구간으로 끊는다
- *   (연속 2창 확인 + 최소 45초 — 단발 잡음 차단).
- * · `pub/autochart/<vid>.json` 에 `gridSegments` 로 기록하고(백업 생성) 클라이언트에도 내려준다.
- */
-router.post("/manage/gridfit", async (req, res) => {
-  if (!auth(req)) return deny(res);
-  const store = readStore();
-  const vid = String(req.body?.vid ?? "");
-  if (!store.items[vid]) return res.status(404).json({ ok: false, error: "not_found" });
-  const windowSec = Number(req.body?.window ?? 30);
-  const script = path.join(path.dirname(SCRIPT), "kpopin-gridfit.py");
-  if (!fs.existsSync(script)) return res.status(500).json({ ok: false, error: "script_missing" });
-
-  const job = newJob("gridfit", vid);
-  res.json({ ok: true, job: job.id, vid, window: windowSec });
-  runPython(job, ["--vid", vid, "--window", String(windowSec), "--apply", "--json"], script).then((parsed) => {
-    const r = parsed?.results?.[0] ?? null;
-    job.result = r;
-    if (r?.segments?.length) {
-      const store2 = readStore();
-      const cur = store2.items[vid];
-      if (cur) {
-        const now = new Date().toISOString();
-        cur.history = [
-          ...(cur.history ?? []),
-          { at: now, action: "gridfit", detail: `격자 ${r.segments.length}구간 · ${r.segments[0].bpm}BPM` },
-        ].slice(-20);
-        writeStore(store2);
-      }
-    }
-  });
-});
-
-/**
- * 🎯 롱폼 **구간별(30초) 싱크 자동 보정** (2026-11-08 종호님:
- *   *"뮤비같은데 브레이크타임 … 채보에는 그거 상관없이 시간 흘러가니깐 2절같은 곳에서 안 맞는 문제가 있는데
- *     쇼폼이 아닌 롱폼은 30초 단위로 싱크 보정하고 …"*)
- *
- * · 30초 창마다 노트↔온셋 부호있는 오프셋을 재서 그 창의 노트를 밀어준다(경계는 선형 보간).
- * · 돌려주는 `nodes` 만 클라이언트에 내려주고 **노트 시각 이동은 클라이언트가 같은 식으로 적용**한다
- *   (에디터에서 즉시 반영 + 되돌리기 가능). 서버 파일도 같이 갱신된다.
- */
-router.post("/manage/syncfix", async (req, res) => {
-  if (!auth(req)) return deny(res);
-  const store = readStore();
-  const vid = String(req.body?.vid ?? "");
-  if (!store.items[vid]) return res.status(404).json({ ok: false, error: "not_found" });
-  const windowSec = Number(req.body?.window ?? 30);
-  const maxShiftMs = Number(req.body?.maxShiftMs ?? 150);
-  const apply = req.body?.apply !== false;
-  const script = path.join(path.dirname(SCRIPT), "kpopin-syncfix.py");
-  if (!fs.existsSync(script)) return res.status(500).json({ ok: false, error: "script_missing" });
-
-  const job = newJob("syncfix", vid);
-  res.json({ ok: true, job: job.id, vid, window: windowSec, maxShiftMs, apply });
-  runPython(
-    job,
-    ["--vid", vid, "--window", String(windowSec), "--max-shift", String(maxShiftMs), "--json"]
-      .concat(apply ? ["--apply"] : []),
-    script,
-  ).then((parsed) => {
-    const r = parsed?.results?.[0];
-    if (r && apply) {
-      const store2 = readStore();
-      const cur = store2.items[vid];
-      if (cur) {
-        const now = new Date().toISOString();
-        cur.match_med_ms = r.after?.[0] ?? cur.match_med_ms;
-        cur.match_60ms_pct = r.after?.[1] ?? cur.match_60ms_pct;
-        cur.history = [
-          ...(cur.history ?? []),
-          { at: now, action: "syncfix", detail: `30초창 ${r.moved}/${r.total}노트 · ${r.before?.[0]}→${r.after?.[0]}ms` },
-        ].slice(-20);
-        writeStore(store2);
-      }
-    }
-    job.result = r ?? null;
   });
 });
 
@@ -924,14 +639,6 @@ router.post("/manage/sync", (req, res) => {
   }
   writeStore(store);
   res.json({ ok: true, scanned: files.length, added, removed });
-});
-
-/** 잡 상태 폴링 */
-router.get("/manage/job", (req, res) => {
-  if (!auth(req)) return deny(res);
-  const j = jobs.get(String(req.query.id ?? ""));
-  if (!j) return res.status(404).json({ ok: false, error: "no_job" });
-  res.json({ ok: true, ...j });
 });
 
 export default router;

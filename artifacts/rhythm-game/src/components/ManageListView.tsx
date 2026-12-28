@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link2, RefreshCw, Search, Trash2, Wand2, ExternalLink, Pencil, Music } from "lucide-react";
+import { Link2, RefreshCw, Search, Trash2, ExternalLink, Pencil, Music } from "lucide-react";
 import { useT } from "../i18n";
 import { setReturnTab } from "../utils/returnTab";
 import { apiFetch, useCanEdit } from "../utils/api";
@@ -155,7 +155,6 @@ export function ManageListView() {
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState<string>("");
   const [msg, setMsg] = useState<string>("");
   const sentinel = useRef<HTMLDivElement | null>(null);
   const reqId = useRef(0);
@@ -232,39 +231,6 @@ export function ManageListView() {
 
   // 🔐 편집 권한 (2026-12-11) — 없으면 플레이만 노출
   const canEdit = useCanEdit() !== false;
-
-  const pollJob = async (job: string, label: string) => {
-    setBusy(label);
-    for (let i = 0; i < 90; i++) {
-      await new Promise((r) => setTimeout(r, 3000));
-      try {
-        const r = await fetch(`/api/manage/job?id=${job}`);
-        const d = await r.json();
-        if (!d.ok) break;
-        if (d.status !== "running") {
-          setBusy("");
-          setMsg(`${label} ${d.status === "done" ? t("완료 ✅") : t("실패 ⚠️")}`);
-          fetchPage(0, true);
-          return;
-        }
-      } catch {
-        /* 폴링 오류는 무시하고 계속 */
-      }
-    }
-    setBusy("");
-  };
-
-  const regen = async (vid: string, mode: string) => {
-    setMsg(`${mode === "variant" ? t("변형") : mode} ${t("재생성 중…")}`);
-    const r = await fetch("/api/manage/regen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ vid, mode }),
-    });
-    const d = await r.json();
-    if (!d.ok) return setMsg(`${t("재생성 실패")}: ${d.error ?? r.status}`);
-    pollJob(d.job, "재생성");
-  };
 
   const remove = async (vid: string, reason: "deleted" | "published") => {
     if (!confirm(reason === "published" ? t("발행됨으로 처리할까요?") : t("리스트에서 삭제할까요?")))
@@ -416,9 +382,9 @@ export function ManageListView() {
         })}
       </div>
 
-      {(msg || busy) && (
+      {msg && (
         <p className="text-[10.5px] text-white/50" data-testid="manage-msg">
-          {busy ? `⏳ ${busy}` : msg}
+          {msg}
         </p>
       )}
 
@@ -591,14 +557,6 @@ export function ManageListView() {
                   {canEdit && (
                     <>
                   <button
-                    onClick={() => regen(r.vid, "variant")}
-                    className="rounded-xl py-2.5 flex items-center justify-center gap-1 active:scale-95"
-                    style={{ background: "rgba(61,220,151,0.18)", border: "1px solid rgba(61,220,151,0.42)" }}
-                  >
-                    <Wand2 className="w-3.5 h-3.5 text-emerald-100" />
-                    <span className="text-[10.5px] font-bold text-emerald-100">{t("다시")}</span>
-                  </button>
-                  <button
                     onClick={() => remove(r.vid, "deleted")}
                     className="rounded-xl py-2.5 flex items-center justify-center gap-1 active:scale-95"
                     style={{ background: "rgba(255,107,107,0.16)", border: "1px solid rgba(255,107,107,0.42)" }}
@@ -626,21 +584,9 @@ export function ManageListView() {
                   </button>
                 )}
 
-                {/* 보조 동작 — 편집 계열(다시 만들기 모드 + 발행 처리) */}
+                {/* 보조 동작 — 발행 처리 */}
                 {canEdit && (
-                <div className="grid grid-cols-4 gap-1.5 mt-1.5">
-                  <button onClick={() => regen(r.vid, "keymode")} className="rounded-lg py-2 text-[9.5px] text-white/60"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                    {t("키모드")}
-                  </button>
-                  <button onClick={() => regen(r.vid, "dense")} className="rounded-lg py-2 text-[9.5px] text-white/60"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                    {t("촘촘")}
-                  </button>
-                  <button onClick={() => regen(r.vid, "easy")} className="rounded-lg py-2 text-[9.5px] text-white/60"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                    {t("편하게")}
-                  </button>
+                <div className="grid grid-cols-1 gap-1.5 mt-1.5">
                   <button onClick={() => remove(r.vid, "published")} className="rounded-lg py-2 text-[9.5px] text-white/60"
                     style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
                     {t("발행됨")}
