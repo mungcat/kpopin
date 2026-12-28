@@ -283,6 +283,7 @@ export const EN_MODS: Record<string, string> = {
   "쉬운순": "Easiest first",
   "어려운순": "Hardest first",
   "아주어려움": "Very Hard",
+  "보통": "Normal",
   "BPM 순": "BPM",
   "제목 순": "Title",
   "재생성 중…": "Regenerating…",
