@@ -889,6 +889,11 @@ export default function MenuPage() {
             <VersionChip durationSec={chart.durationSec} />
             {/* 좁은 3열 카드 — 소수점은 버리고 한 줄 고정(2026-11-09 줄바꿈 정정) */}
             <span className="shrink-0 text-white/30 text-[9.5px]">BPM {Math.round(chart.bpm ?? 0)}</span>
+            {difficultyLabel(chart) && (
+              <span className="shrink-0 text-white/35 text-[9.5px]" data-testid="difficulty-label">
+                {t(difficultyLabel(chart)!)}
+              </span>
+            )}
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <div className="flex items-center gap-0.5 text-white/30 text-[9.5px]">
                 <Play className="w-2.5 h-2.5" />
@@ -1249,6 +1254,11 @@ export default function MenuPage() {
                         <p className="text-white/85 text-[9px] font-bold truncate">{label}</p>
                         <p className="text-white/40 text-[8px] truncate">
                           {meta?.artist || f.artist || ""}
+                          {meta && difficultyLabel(meta) && (
+                            <span className="text-white/50" data-testid="difficulty-label">
+                              {" · "}{t(difficultyLabel(meta)!)}
+                            </span>
+                          )}
                         </p>
                         {hs > 0 && (
                           <p className="text-yellow-400 text-[8px] font-bold">
