@@ -225,6 +225,7 @@ function SongCard({
             </p>
             <p className="text-white/55 text-xs mt-0.5 truncate">
               {artist} · {bpm} BPM
+              {noteCount != null && ` · ${t("{n}노트", { n: noteCount })}`}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
@@ -1166,6 +1167,9 @@ export default function MenuPage() {
                       <VersionChip durationSec={randomPick.durationSec} />
                       <span className="text-white/35 text-[10px]">
                         BPM {randomPick.bpm}
+                      </span>
+                      <span className="text-white/35 text-[10px]">
+                        · {t("{n}노트", { n: randomPick.noteCount })}
                       </span>
                       {difficultyLabel(randomPick) && (
                         <span className="text-white/35 text-[10px]" data-testid="difficulty-label">

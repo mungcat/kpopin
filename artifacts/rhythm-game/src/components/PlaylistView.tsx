@@ -52,7 +52,7 @@ export const LONG_FORM_SEC = FULL_CHART_SEC; // = 🏁FULL 기준(95초) — Ful
 
 export type KindFilter = "all" | "long" | "short";
 export type KmFilter = "all" | "5" | "7";
-export type SortKey = "new" | "popular" | "easy" | "hard" | "notes" | "bpm" | "title";
+export type SortKey = "new" | "popular" | "easy" | "hard" | "bpm" | "title";
 
 export const SORTS: { key: SortKey; label: string }[] = [
   { key: "new", label: "최신순" },
@@ -60,7 +60,6 @@ export const SORTS: { key: SortKey; label: string }[] = [
   // 🎚️ 난이도 = 노트수/플레이시간(초당 밀도) — 2026-12-29 종호님 지시
   { key: "easy", label: "쉬운순" },
   { key: "hard", label: "어려운순" },
-  { key: "notes", label: "노트 많은 순" },
   { key: "bpm", label: "BPM 순" },
   { key: "title", label: "제목 순" },
 ];
@@ -131,7 +130,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
       const v = JSON.parse(raw) as { kind?: KindFilter; km?: KmFilter; sort?: SortKey };
       if (v.kind) setKind(v.kind);
       if (v.km) setKm(v.km);
-      if (v.sort) setSort(v.sort);
+      if (v.sort && SORTS.some((x) => x.key === v.sort)) setSort(v.sort);
     } catch {
       /* noop */
     }
@@ -204,7 +203,6 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
         return (da - db) * dir;
       });
     }
-    else if (sort === "notes") arr.sort((a, b) => (b.noteCount ?? 0) - (a.noteCount ?? 0));
     else if (sort === "bpm") arr.sort((a, b) => (a.bpm ?? 0) - (b.bpm ?? 0));
     else if (sort === "title") arr.sort((a, b) => (a.title || "").localeCompare(b.title || "", "ko"));
     // sort === "new" → 서버가 최신순으로 내려준 순서 유지
@@ -482,6 +480,7 @@ export function PlaylistView({ charts, verticalSet, Thumb, onPlay }: Props) {
                 </span>
                 {/* 🏁 FULL 뱃지는 여기 넣지 않는다 — 바로 왼쪽의 `롱폼/숏폼` 칩과 **같은 기준(≥95초)** 이라 중복.
                     (2026-11-09 종호님: "long ver 하고 full 은 같은 의미 아니야?") */}
+                {chart.noteCount ? <span className="text-white/25">{t("{n}노트", { n: chart.noteCount })}</span> : null}
                 {difficultyLabel(chart) && (
                   <span className="text-white/35" data-testid="difficulty-label">{t(difficultyLabel(chart)!)}</span>
                 )}
