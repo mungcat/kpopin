@@ -55,6 +55,14 @@ export interface GameState {
   youtubeUrl: string;
   videoId: string | null;
   videoTitle: string | null;
+  /**
+   * 🏷️ **채보 파일에 정리돼 있는 곡명/아티스트** (2026-12-29 종호님 신고).
+   * 자동채보 파일(pub/autochart)·발행전 목록에는 생성 시 정리한 표기가 들어 있는데,
+   * 에디터가 유튜브 원제목을 다시 파싱해 곡명/아티스트를 채우는 바람에 캡션·뒤바뀜 표기로
+   * 발행되는 사고가 반복됐다(LEMONADE·NEON 직캠). 채보를 불러올 때 파일 표기를 여기 실어
+   * 에디터 자동 채움이 이걸 우선 쓰게 한다. 원제목 파싱은 파일 표기가 없을 때만 폴백.
+   */
+  chartMeta: { videoId: string | null; title: string; artist: string } | null;
   bpm: number;
   startOffset: number;
   keyMode: 5 | 7;
@@ -163,6 +171,7 @@ export interface GameState {
   precueVideoId: string | null;
   setPrecueVideoId: (id: string | null) => void;
   setVideoTitle: (title: string | null) => void;
+  setChartMeta: (meta: { videoId: string | null; title: string; artist: string } | null) => void;
   setBpm: (bpm: number) => void;
   setStartOffset: (offset: number) => void;
   setKeyMode: (mode: 5 | 7) => void;
@@ -345,6 +354,7 @@ const resetState = () => ({
   videoId: null as string | null,
   precueVideoId: null as string | null,
   videoTitle: null as string | null,
+  chartMeta: null as { videoId: string | null; title: string; artist: string } | null,
   selectedSongId: null as string | null,
   communityChartId: null as string | null,
   communityShareUrl: null as string | null,
@@ -370,6 +380,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   videoId: null,
   precueVideoId: null,
   videoTitle: null,
+  chartMeta: null,
   bpm: 120,
   startOffset: 0,
   keyMode: 5 as 5 | 7,
@@ -416,6 +427,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setVideoId: (id) => set({ videoId: id }),
   setPrecueVideoId: (id) => set({ precueVideoId: id }),
   setVideoTitle: (title) => set({ videoTitle: title }),
+  setChartMeta: (meta) => set({ chartMeta: meta }),
   setBpm: (bpm) => set({ bpm }),
   setStartOffset: (offset) => set({ startOffset: offset }),
   setKeyMode: (mode) =>

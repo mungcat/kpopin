@@ -128,6 +128,7 @@ export default function EditorPage() {
     setStartOffset,
     setVideoId,
     setVideoTitle,
+    chartMeta,
     bpm,
     startOffset,
     laneActive,
@@ -462,13 +463,50 @@ export default function EditorPage() {
       setIsVideoReady(true);
       return;
     }
-    fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`)
-      .then((r) => r.json())
-      .then((d) => {
-        const t = d.title || "";
-        setLocalVideoTitle(t);
-        setVideoTitle(t);
-        if (!songTitleInput) {
+    let cancelled = false;
+    // 🏷️ 곡명/아티스트 자동 채움 우선순위 (2026-12-29 종호님 신고):
+    //   ① 채보 파일에 정리된 표기(스토어 chartMeta → pub/autochart 파일 순)
+    //   ② 없을 때만 유튜브 원제목(oEmbed) 파싱으로 폴백.
+    // 예전엔 원제목을 무조건 파싱해, 생성 때 정리해 둔 표기가 버려지고
+    // '에스파가 만든…🍋 - LEMONADE' 같은 캡션이 곡명/아티스트 뒤바뀐 채 발행됐다.
+    const cleanMeta = (title: unknown, artist: unknown) => {
+      const ti = String(title ?? "").trim().replace(/\s*·\s*7K$/, "");
+      const ar = String(artist ?? "").trim();
+      return ti && ar && ar !== "Unknown" ? { title: ti, artist: ar } : null;
+    };
+    const applyMeta = async (): Promise<boolean> => {
+      if (songTitleInput) return true; // 이미 채워져 있으면(라이브러리 로드 등) 건드리지 않는다
+      const fromStore =
+        chartMeta && chartMeta.videoId === videoId ? cleanMeta(chartMeta.title, chartMeta.artist) : null;
+      if (fromStore) {
+        if (!cancelled) { setSongTitleInput(fromStore.title); setArtistInput(fromStore.artist); }
+        return true;
+      }
+      // 스토어에 없으면(직접 진입 등) 서버 채보 파일을 직접 확인한다. 7K 파일이 있으면 그쪽 우선.
+      for (const name of [`${videoId}__7k.json`, `${videoId}.json`]) {
+        try {
+          const r = await fetch(`/pub/autochart/${encodeURIComponent(name)}`);
+          if (!r.ok) continue;
+          const body = await r.json();
+          const meta = cleanMeta(body?.title, body?.artist);
+          if (meta) {
+            if (!cancelled) { setSongTitleInput(meta.title); setArtistInput(meta.artist); }
+            return true;
+          }
+        } catch { /* 파일 없음 → 다음 후보/원제목 폴백 */ }
+      }
+      return false;
+    };
+    void (async () => {
+      const hasCleanMeta = await applyMeta();
+      if (cancelled) return;
+      fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`)
+        .then((r) => r.json())
+        .then((d) => {
+          const t = d.title || "";
+          setLocalVideoTitle(t);
+          setVideoTitle(t);
+          if (!hasCleanMeta && !songTitleInput) {
           // 🎵 유튜브 제목 → 곡명/아티스트 자동 채움.
           // ⚠️ 2026-11-09 사고(종호님 제보): 예전엔 `-` 로 **무조건** split 해서 하이픈이 든 아티스트가 깨졌다
           //    — `aespa 에스파 'WDA (Whole Different Animal) (Feat. G-DRAGON)' MV` →
@@ -489,10 +527,13 @@ export default function EditorPage() {
             const headIsArtist = !!tail && head.length <= 20 && head.split(/\s+/).length <= 2;
             setSongTitleInput((headIsArtist ? tail : head) || t);
             setArtistInput(headIsArtist ? head : tail);
+            }
           }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId]);
 
   useEffect(() => {

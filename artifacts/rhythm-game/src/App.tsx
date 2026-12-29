@@ -125,6 +125,7 @@ export default function App() {
     setChart,
     setVideoId,
     setVideoTitle,
+    setChartMeta,
     setBpm,
     setStartOffset,
     setKeyMode,
@@ -147,6 +148,8 @@ export default function App() {
       setVideoId(null);
       setVideoTitle(parsed.title || null);
     }
+    // 🏷️ 채보 파일의 정리된 곡명/아티스트를 실어 보낸다 — 에디터 자동 채움이 원제목 파싱보다 우선한다
+    setChartMeta({ videoId: parsed.videoId ?? null, title: parsed.title || "", artist: parsed.artist || "" });
     setBpm(parsed.bpm);
     setStartOffset(parsed.startOffset);
     setChart(parsed.notes);
